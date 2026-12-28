@@ -14,13 +14,13 @@ mpc-section-header {
   background: var(--card-background-color);
   border-radius: 16px;
 }
-#group-volume .header {
+#group-volume .group-header {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-bottom: 8px;
 }
-#group-volume .icon {
+#group-volume .group-icon {
   display: grid;
   place-items: center;
   width: 40px;
@@ -30,7 +30,7 @@ mpc-section-header {
   border-radius: 50%;
   --mdc-icon-size: 20px;
 }
-#group-volume .name {
+#group-volume .group-name {
   font: inherit !important;
   cursor: default;
 }

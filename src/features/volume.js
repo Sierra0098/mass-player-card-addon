@@ -162,16 +162,16 @@ function createGroupSlider(list) {
   });
   const icon = createElement(
     'span',
-    { className: 'icon' },
+    { className: 'group-icon' },
     createElement('ha-icon', { icon: 'mdi:volume-high' }),
   );
   const name = createElement(
     'span',
-    { className: 'name' },
+    { className: 'group-name' },
     'Alle zusammen',
     createElement('small'),
   );
-  slider.prepend(createElement('div', { className: 'header' }, icon, name));
+  slider.prepend(createElement('div', { className: 'group-header' }, icon, name));
   return slider;
 }
 

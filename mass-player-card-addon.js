@@ -1572,16 +1572,16 @@
     });
     const icon = createElement(
       "span",
-      { className: "icon" },
+      { className: "group-icon" },
       createElement("ha-icon", { icon: "mdi:volume-high" })
     );
     const name = createElement(
       "span",
-      { className: "name" },
+      { className: "group-name" },
       "Alle zusammen",
       createElement("small")
     );
-    slider.prepend(createElement("div", { className: "header" }, icon, name));
+    slider.prepend(createElement("div", { className: "group-header" }, icon, name));
     return slider;
   }
   var redirectedMenus = /* @__PURE__ */ new WeakSet();
@@ -1901,7 +1901,7 @@ img.thumbnail[src^='data:'] {
 `;
 
   // src/styles/players-list.css
-  var players_list_default = "mpc-section-header {\n  display: none !important;\n}\n\n/* Volume of all grouped speakers together, see volume.js */\n#group-volume {\n  position: relative;\n  box-sizing: border-box;\n  margin: 0.15rem 0.15rem 6px;\n  padding: 8px 12px 10px;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 16px;\n}\n#group-volume .header {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 8px;\n}\n#group-volume .icon {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  color: var(--primary-color);\n  background: color-mix(in srgb, var(--primary-color) 14%, transparent);\n  border-radius: 50%;\n  --mdc-icon-size: 20px;\n}\n#group-volume .name {\n  font: inherit !important;\n  cursor: default;\n}\n#group-volume small {\n  display: block;\n  font: 400 12.5px/17px var(--ha-font-family-body);\n  letter-spacing: 0;\n  color: var(--secondary-text-color);\n}\n#group-volume .value {\n  position: absolute;\n  top: 8px;\n  right: 14px;\n  display: flex;\n  align-items: center;\n  height: 40px;\n  color: var(--secondary-text-color);\n  pointer-events: none;\n}\n#group-volume ha-control-slider {\n  --control-slider-color: var(--primary-color);\n  --control-slider-background: var(--primary-color);\n  --control-slider-background-opacity: 0.2;\n  --control-slider-thickness: 28px;\n  --control-slider-border-radius: 14px;\n  width: 100%;\n  height: 28px;\n}\n";
+  var players_list_default = "mpc-section-header {\n  display: none !important;\n}\n\n/* Volume of all grouped speakers together, see volume.js */\n#group-volume {\n  position: relative;\n  box-sizing: border-box;\n  margin: 0.15rem 0.15rem 6px;\n  padding: 8px 12px 10px;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 16px;\n}\n#group-volume .group-header {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 8px;\n}\n#group-volume .group-icon {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  color: var(--primary-color);\n  background: color-mix(in srgb, var(--primary-color) 14%, transparent);\n  border-radius: 50%;\n  --mdc-icon-size: 20px;\n}\n#group-volume .group-name {\n  font: inherit !important;\n  cursor: default;\n}\n#group-volume small {\n  display: block;\n  font: 400 12.5px/17px var(--ha-font-family-body);\n  letter-spacing: 0;\n  color: var(--secondary-text-color);\n}\n#group-volume .value {\n  position: absolute;\n  top: 8px;\n  right: 14px;\n  display: flex;\n  align-items: center;\n  height: 40px;\n  color: var(--secondary-text-color);\n  pointer-events: none;\n}\n#group-volume ha-control-slider {\n  --control-slider-color: var(--primary-color);\n  --control-slider-background: var(--primary-color);\n  --control-slider-background-opacity: 0.2;\n  --control-slider-thickness: 28px;\n  --control-slider-border-radius: 14px;\n  width: 100%;\n  height: 28px;\n}\n";
 
   // src/styles/progress-bar.css
   var progress_bar_default = ".progress {\n  display: flex !important;\n  flex-direction: column-reverse !important;\n  padding: 10px 0 0 !important;\n}\n.progress #time {\n  align-self: center !important;\n}\n.progress #progress-div {\n  align-self: stretch !important;\n  margin-bottom: 0 !important;\n}\n.time-expressive {\n  font-size: 13px !important;\n  font-stretch: 100% !important;\n  line-height: 18px !important;\n  color: var(--secondary-text-color) !important;\n}\n\n/* Plain line instead of the wavy bar: full length below, the remaining part on top of it */\n#progress-bar,\n#progress-handle {\n  opacity: 0 !important;\n}\n#progress-div::before {\n  content: '' !important;\n  position: absolute !important;\n  top: calc(50% - 2px) !important;\n  right: 0 !important;\n  left: 0 !important;\n  height: 5px !important;\n  background: var(--primary-text-color) !important;\n  border-radius: 3px !important;\n}\n.prog-incomplete {\n  --height: 5px !important;\n  top: calc(50% - 2px) !important;\n  background: color-mix(\n    in srgb,\n    var(--primary-text-color) 22%,\n    var(--card-background-color)\n  ) !important;\n  border-radius: 0 3px 3px 0 !important;\n}\n";
