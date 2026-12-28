@@ -4,6 +4,7 @@ import { installCovers } from './features/covers.js';
 import { installExternalSource } from './features/external-source.js';
 import { installGrouping } from './features/grouping.js';
 import { installLibraryTabs } from './features/library-tabs.js';
+import { installPrerender } from './features/prerender.js';
 import { installQueue } from './features/queue.js';
 import { installSearch } from './features/search.js';
 import { installSheetNavigation } from './features/sheet-navigation.js';
@@ -21,6 +22,7 @@ if (!addon.version) {
 
   installStyles();
   installStableStartup();
+  installPrerender();
   installCovers();
 
   // Grouping comes first: the other features work with the group it shows.

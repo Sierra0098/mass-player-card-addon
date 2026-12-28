@@ -878,6 +878,38 @@
     if (icon && icon.path !== LIBRARY_ICON) icon.path = LIBRARY_ICON;
   }
 
+  // src/features/prerender.js
+  var START_DELAY = 600;
+  var watchedTabs = /* @__PURE__ */ new WeakSet();
+  function installPrerender() {
+    afterUpdate("simple-tabs", "prerender", (tabs) => {
+      if (watchedTabs.has(tabs) || !findUnusedCard(tabs)) return;
+      watchedTabs.add(tabs);
+      const observer = new ResizeObserver(() => {
+        if (!tabs.offsetWidth) return;
+        observer.disconnect();
+        setTimeout(() => whenIdle(() => prerender(tabs)), START_DELAY);
+      });
+      observer.observe(tabs);
+    });
+  }
+  var findUnusedCard = (tabs) => tabs._cards?.find((card) => card?.localName === "mass-player-card" && !card.isConnected);
+  var whenIdle = (callback) => window.requestIdleCallback ? requestIdleCallback(callback, { timeout: 1e3 }) : setTimeout(callback, 0);
+  function prerender(tabs) {
+    const card = findUnusedCard(tabs);
+    const content = tabs.shadowRoot.querySelector(".content-container");
+    if (!card || !content?.offsetWidth) return;
+    const stage = createElement("div", { inert: true }, card);
+    Object.assign(stage.style, {
+      position: "absolute",
+      width: `${content.offsetWidth}px`,
+      height: "0",
+      overflow: "hidden",
+      visibility: "hidden"
+    });
+    tabs.shadowRoot.append(stage);
+  }
+
   // src/features/queue.js
   var RETRY_DELAY = 500;
   function installQueue() {
@@ -2086,6 +2118,7 @@ mpc-section-header {
     console.info(`mass-player-card-addon ${"1.0.0"}`);
     installStyles();
     installStableStartup();
+    installPrerender();
     installCovers();
     installGrouping();
     installExternalSource();
