@@ -1,0 +1,40 @@
+import { installActiveSpeaker } from './features/active-speaker.js';
+import { installArtistTracks } from './features/artist-tracks.js';
+import { installCovers } from './features/covers.js';
+import { installExternalSource } from './features/external-source.js';
+import { installGrouping } from './features/grouping.js';
+import { installLibraryTabs } from './features/library-tabs.js';
+import { installQueue } from './features/queue.js';
+import { installSearch } from './features/search.js';
+import { installSheetNavigation } from './features/sheet-navigation.js';
+import { installSpeakerStatus } from './features/speaker-status.js';
+import { installStableStartup } from './features/stable-startup.js';
+import { installStations } from './features/stations.js';
+import { installVolume } from './features/volume.js';
+import { installStyles } from './styles.js';
+
+const addon = (window.massPlayerCardAddon ??= {});
+
+if (!addon.version) {
+  addon.version = __VERSION__;
+  console.info(`mass-player-card-addon ${__VERSION__}`);
+
+  installStyles();
+  installStableStartup();
+  installCovers();
+
+  // Grouping comes first: the other features work with the group it shows.
+  installGrouping();
+  installExternalSource();
+  installSpeakerStatus();
+  installVolume();
+
+  installActiveSpeaker();
+  installQueue();
+  installSheetNavigation();
+
+  installLibraryTabs();
+  installSearch();
+  installStations();
+  installArtistTracks();
+}

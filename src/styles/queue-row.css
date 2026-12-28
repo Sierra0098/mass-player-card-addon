@@ -1,0 +1,21 @@
+/* Buttons close together: play next, up, down, remove */
+.button-group {
+  right: 0 !important;
+  gap: 0 !important;
+}
+.action-button.expressive {
+  --button-button-width: 34px !important;
+  --button-padding-left: 5px !important;
+  --button-padding-right: 5px !important;
+  --used-button-background-color: transparent !important;
+  --md-sys-color-secondary-container: transparent !important;
+  width: 34px !important;
+  min-width: 34px !important;
+}
+.action-button.expressive::part(button) {
+  min-width: 34px !important;
+}
+/* Title next to four buttons */
+.title[style*='32px * 4'] {
+  width: calc(100% - 128px) !important;
+}

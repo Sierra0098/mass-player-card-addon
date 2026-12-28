@@ -1,0 +1,107 @@
+#container {
+  display: flow-root !important;
+  overflow: visible !important;
+}
+:host(:not([data-external])) lit-virtualizer {
+  height: 100% !important;
+}
+
+/* "Clear queue" sits above the sheet, in the row of the popup's own tabs. */
+mpc-section-header {
+  position: absolute;
+  top: -55px;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 0;
+}
+:host([data-wide]) mpc-section-header {
+  right: 64px;
+  left: auto;
+  width: 40px;
+}
+#clear-queue mpc-button {
+  --md-sys-elevation-level1: none !important;
+  --md-sys-elevation-level2: none !important;
+  --button-button-height: 40px !important;
+  --button-button-width: 40px !important;
+  --used-button-height: 40px !important;
+  --used-button-width: 40px !important;
+  --button-border-radius: 50% !important;
+  --used-button-background-color: var(--card-background-color) !important;
+  display: block !important;
+  width: 40px !important;
+  height: 40px !important;
+}
+#clear-queue mpc-button::part(button) {
+  --button-button-height: 40px !important;
+  --button-button-width: 40px !important;
+}
+#clear-queue ha-svg-icon {
+  --icon-primary-color: var(--primary-text-color) !important;
+  --mdc-icon-size: 20px !important;
+  width: 20px !important;
+  height: 20px !important;
+  color: var(--primary-text-color) !important;
+  fill: var(--primary-text-color) !important;
+}
+
+/* Appears late, because the queue is also empty for a moment while it loads. */
+:host([data-empty]) .list::before {
+  content: 'Gerade ist keine Warteschlange aktiv';
+  display: block;
+  padding: 32px 16px 0;
+  font: 400 15px/20px var(--ha-font-family-body);
+  text-align: center;
+  color: var(--secondary-text-color);
+  opacity: 0;
+  animation: fade-in 0.3s 1.2s forwards;
+}
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* Music from another app: only the current track and a hint, see external-source.js */
+:host([data-external]) mpc-queue-media-row {
+  pointer-events: none;
+}
+:host([data-external]) #clear-queue {
+  display: none;
+}
+:host([data-external]) lit-virtualizer {
+  height: 66px !important;
+  min-height: 0 !important;
+}
+#external-hint {
+  display: none;
+  padding: 14px 16px;
+  font: 400 13px/18px var(--ha-font-family-body);
+  text-align: center;
+  color: var(--secondary-text-color);
+}
+:host([data-external]) #external-hint {
+  display: block;
+}
+#external-hint a {
+  --mdc-icon-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: fit-content;
+  height: 44px;
+  margin: 14px auto 0;
+  padding: 0 20px;
+  font: 500 15px/20px var(--ha-font-family-body);
+  text-decoration: none;
+  color: #fff;
+  background: var(--primary-color);
+  border-radius: 22px;
+  -webkit-tap-highlight-color: transparent;
+}
+#external-hint a[hidden] {
+  display: none;
+}

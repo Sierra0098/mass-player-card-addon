@@ -1,0 +1,104 @@
+/* Square cover with the name below it instead of on top */
+:host {
+  --browser-card-border-radius: 0px !important;
+}
+#container,
+.media-card,
+.thumbnail,
+#thumbnail-div,
+.thumbnail-section,
+#title-div,
+wa-skeleton {
+  border-radius: 0 !important;
+}
+#container {
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  background: transparent !important;
+  /* Stops the pulsing: !important wins over the card's animation. */
+  transform: none !important;
+}
+wa-card.media-card {
+  --wa-panel-border-radius: 0px !important;
+  height: auto !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#media,
+#thumbnail-div {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 !important;
+}
+#thumbnail-div,
+.thumbnail-section {
+  background: var(--card-background-color) !important;
+}
+#skeleton {
+  height: auto !important;
+  aspect-ratio: 1 !important;
+}
+
+#title-div {
+  position: static !important;
+}
+#title-div.expressive {
+  box-sizing: border-box !important;
+  padding: 8px 0 0 !important;
+  overflow: hidden !important;
+  font: 500 15px/20px var(--ha-font-family-body) !important;
+  font-variation-settings: normal !important;
+  letter-spacing: -0.2px !important;
+  text-align: left !important;
+  text-overflow: ellipsis !important;
+  text-transform: none !important;
+  white-space: nowrap !important;
+  color: var(--primary-text-color) !important;
+  background: transparent !important;
+}
+#subtitle-div.expressive {
+  padding: 0 !important;
+  overflow: hidden !important;
+  font: 400 13px/18px var(--ha-font-family-body) !important;
+  font-variation-settings: normal !important;
+  text-overflow: ellipsis !important;
+  color: var(--secondary-text-color) !important;
+}
+
+/* Play button: dark circle with a plain icon */
+#enqueue-button-div {
+  --md-sys-elevation-level1: none !important;
+  --md-sys-elevation-level2: none !important;
+}
+#enqueue-button-div.expressive {
+  right: 6px !important;
+  bottom: 34px !important;
+}
+#enqueue-button-div.with-subtitle.expressive {
+  bottom: 52px !important;
+}
+#enqueue-button-div::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  background: var(--primary-text-color);
+  -webkit-mask: var(--icon-play) center / contain no-repeat;
+  mask: var(--icon-play) center / contain no-repeat;
+  pointer-events: none;
+}
+mpc-menu-button {
+  --menu-button-background-color: var(--card-background-color) !important;
+}
+mpc-menu-button::part(menu-button) {
+  --mdc-icon-size: 40px !important;
+  --button-button-height: 40px !important;
+  --button-button-width: 40px !important;
+}
+mpc-menu-button::part(menu-svg) {
+  --mdc-icon-size: 40px !important;
+  opacity: 0 !important;
+}

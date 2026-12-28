@@ -1,0 +1,9 @@
+#carousel.medium {
+  top: 54px !important;
+}
+wa-carousel-item {
+  overflow: visible !important;
+}
+wa-carousel-item img {
+  border-radius: 0 !important;
+}

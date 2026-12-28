@@ -1,0 +1,46 @@
+/* Rows for tracks and speakers: tiles with a square cover */
+ha-list-item-button.button.expressive {
+  --ha-list-item-border-radius: 16px !important;
+  --mass-player-card-default-border-radius: 16px !important;
+  border-radius: 16px !important;
+}
+.thumbnail {
+  width: 44px !important;
+  height: 44px !important;
+  margin: 0 3px 0 0 !important;
+}
+.divider::before {
+  background: transparent !important;
+}
+
+.title,
+.artist,
+.expressive {
+  font-stretch: 100% !important;
+  text-transform: none !important;
+}
+.title {
+  font-family: var(--ha-font-family-body) !important;
+}
+.title.expressive {
+  font-size: 15px !important;
+  letter-spacing: -0.2px !important;
+}
+.title.track.expressive {
+  line-height: 20px !important;
+}
+.title.artist.expressive {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  line-height: 18px !important;
+  letter-spacing: 0 !important;
+  color: var(--secondary-text-color) !important;
+}
+
+/* The card adds a shadow on hover, which stays after a tap on a touchscreen. */
+.action-button.expressive {
+  --button-button-height: 40px !important;
+  --used-button-height: 40px !important;
+  --md-sys-elevation-level1: none !important;
+  --md-sys-elevation-level2: none !important;
+}

@@ -1,0 +1,76 @@
+/* Tab bars of the library, see library-tabs.js. Only the selected tab shows its name. */
+#library-tabs,
+#search-types {
+  display: none;
+  position: absolute;
+}
+:host([data-tabs]) #library-tabs,
+:host([data-search]) #search-types {
+  display: flex;
+}
+#library-tabs {
+  top: 12px;
+  right: 48px;
+  left: 0;
+  z-index: 3;
+  gap: 8px;
+}
+#search-types {
+  top: 60px;
+  right: -18px;
+  left: -18px;
+  z-index: 1;
+  gap: 6px;
+  padding: 0 18px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+#search-types::-webkit-scrollbar {
+  display: none;
+}
+
+[role='tab'] {
+  all: unset;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 18px;
+  font: 400 15px/20px var(--ha-font-family-body);
+  letter-spacing: -0.2px;
+  color: var(--primary-text-color);
+  background: var(--card-background-color);
+  border-radius: 20px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+[role='tab'][aria-selected='true'] {
+  padding: 0 20px;
+  color: #fff;
+  background: var(--primary-color);
+}
+[role='tab']:not([aria-selected='true']) span {
+  display: none;
+}
+[role='tab']:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
+}
+[role='tab'] ha-svg-icon {
+  --mdc-icon-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+/* Seven types have to fit next to each other. */
+#search-types [role='tab'] {
+  gap: 7px;
+  min-width: 43px;
+  padding: 0 10px;
+}
+#search-types [role='tab'][aria-selected='true'] {
+  padding: 0 15px;
+}

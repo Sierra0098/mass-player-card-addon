@@ -1,0 +1,20 @@
+.title {
+  max-width: calc(100% - 36px) !important;
+  overflow: hidden !important;
+  font-style: normal !important;
+  font-variation-settings: normal !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.title.track.expressive {
+  font-weight: 500 !important;
+}
+.thumbnail {
+  border-radius: 0 !important;
+}
+.menu-button {
+  padding-right: 2px !important;
+}
+.divider {
+  display: none !important;
+}

@@ -1,0 +1,121 @@
+#container,
+#container #player-card {
+  position: relative !important;
+  background: none !important;
+}
+#container #player-card {
+  height: 100% !important;
+}
+/* Dark area behind the volume and the navigation */
+#container::before {
+  content: '' !important;
+  position: absolute !important;
+  right: -18px !important;
+  bottom: -80px !important;
+  left: -18px !important;
+  z-index: 0 !important;
+  height: 148px !important;
+  background: var(--primary-background-color) !important;
+  border-radius: 28px 28px 0 0 !important;
+}
+:host([data-wide]) #container::before {
+  display: none !important;
+}
+
+/* Speaker at the top, title and artist below the cover */
+#container #player-card-header {
+  inset: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  padding-bottom: 156px !important;
+  pointer-events: none !important;
+}
+#container #player-card-header::before {
+  display: none !important;
+}
+#container #player-card-header > * {
+  pointer-events: auto !important;
+}
+.player-header.player-header {
+  display: flex !important;
+  flex-direction: column !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#container #active-track {
+  position: static !important;
+}
+#container #active-track-text {
+  position: static !important;
+  transform: none !important;
+  -webkit-transform: none !important;
+}
+#container .media-controls.expressive {
+  bottom: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+  mask: none !important;
+  -webkit-mask: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.player-name.expressive {
+  position: absolute !important;
+  top: 2px !important;
+  left: 52px !important;
+  font: 500 16px/24px var(--ha-font-family-body) !important;
+  pointer-events: none !important;
+}
+/* What plays where */
+#container #player-card-header::after {
+  content: var(--playing-text) !important;
+  position: absolute !important;
+  top: 25px !important;
+  right: 60px !important;
+  left: 52px !important;
+  overflow: hidden !important;
+  font: 400 12.5px/18px var(--ha-font-family-body) !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  color: var(--playing-text-color) !important;
+  pointer-events: none !important;
+}
+.player-track-title.expressive {
+  order: 1 !important;
+  margin: 0 !important;
+  font: 700 21px/27px var(--ha-font-family-body) !important;
+  letter-spacing: -0.5px !important;
+  text-align: center !important;
+  text-shadow: none !important;
+}
+.player-track-artist.expressive {
+  order: 2 !important;
+  font: 400 14px/20px var(--ha-font-family-body) !important;
+  text-shadow: none !important;
+  color: var(--secondary-text-color) !important;
+}
+
+/* The player stays behind the sheet, only its header fades out. */
+:host([data-sheet]) {
+  display: block !important;
+  position: relative !important;
+  z-index: 0 !important;
+  isolation: isolate !important;
+  height: var(--popup-height) !important;
+}
+:host([data-sheet='covered']) {
+  visibility: hidden !important;
+}
+:host(:is([data-sheet='open'], [data-sheet='covered'])) :is(mpc-section-header, .player-name),
+:host(:is([data-sheet='open'], [data-sheet='covered'])) #player-card-header::after {
+  opacity: 0 !important;
+  transition: opacity 0.14s linear !important;
+}
+:host([data-sheet='closing']) :is(mpc-section-header, .player-name),
+:host([data-sheet='closing']) #player-card-header::after {
+  transition: opacity 0.2s linear 0.12s !important;
+}

@@ -1,0 +1,41 @@
+:host([data-host='mpc-music-player-card']) #header {
+  padding-left: 0 !important;
+}
+:host([data-host='mpc-music-player-card']) .start {
+  left: 6px !important;
+}
+
+:host([data-host='mpc-media-browser']) #header {
+  height: 60px !important;
+  padding: 12px 0 0 !important;
+}
+:host([data-host='mpc-media-browser']) .label.expressive {
+  font-family: var(--ha-font-family-body) !important;
+  font-size: 19px !important;
+  font-stretch: 100% !important;
+  font-weight: 700 !important;
+  line-height: 40px !important;
+  letter-spacing: -0.4px !important;
+}
+:host([data-host='mpc-media-browser']) .start {
+  top: 12px !important;
+  left: 0 !important;
+}
+:host([data-host='mpc-media-browser']) .end {
+  top: 12px !important;
+  right: 0 !important;
+}
+
+/* The queue only keeps its button, see queue.css. */
+:host([data-host='mpc-queue-card']) #header {
+  height: 0 !important;
+  padding: 0 !important;
+}
+:host([data-host='mpc-queue-card']) .label {
+  display: none !important;
+}
+:host([data-host='mpc-queue-card']) .end {
+  top: 0 !important;
+  right: auto !important;
+  left: 0 !important;
+}

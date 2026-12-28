@@ -1,0 +1,33 @@
+/* Menus look like the other surfaces, their buttons are plain icons. */
+#menu-select-menu.expressive::part(menu) {
+  border: none !important;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%) !important;
+}
+:host(
+    :is(
+      [data-host='mpc-player-selector'],
+      [data-host='mpc-grouped-player-menu'],
+      [data-host='mpc-collection-track-row']
+    )
+  )
+  mpc-button[slot='trigger'] {
+  --used-button-background-color: transparent !important;
+  --menu-button-background-color: transparent !important;
+  --md-sys-color-outline: transparent !important;
+  --md-sys-color-outline-variant: transparent !important;
+  --md-sys-elevation-level1: none !important;
+  --md-sys-elevation-level2: none !important;
+  --button-elevation: none !important;
+}
+:host(:is([data-host='mpc-player-selector'], [data-host='mpc-grouped-player-menu']))
+  mpc-button[slot='trigger']
+  ha-svg-icon {
+  --icon-primary-color: var(--primary-text-color) !important;
+  color: var(--primary-text-color) !important;
+  fill: var(--primary-text-color) !important;
+}
+:host([data-host='mpc-collection-track-row']) mpc-button[slot='trigger'] ha-svg-icon {
+  --icon-primary-color: var(--secondary-text-color) !important;
+  color: var(--secondary-text-color) !important;
+  fill: var(--secondary-text-color) !important;
+}

@@ -1,0 +1,12 @@
+.title,
+.title.expressive {
+  font-family: var(--ha-font-family-body) !important;
+  font-style: normal !important;
+  font-stretch: 100% !important;
+  font-variation-settings: normal !important;
+  text-transform: none !important;
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  line-height: 20px !important;
+  letter-spacing: -0.2px !important;
+}

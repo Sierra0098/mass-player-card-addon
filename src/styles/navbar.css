@@ -1,0 +1,85 @@
+nav.tabbed.expressive {
+  gap: 0 !important;
+  height: 58px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 29px !important;
+  box-shadow: var(--ha-card-box-shadow) !important;
+}
+nav.tabbed.expressive a.player-tabs {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  width: 25% !important;
+  min-width: 0 !important;
+  height: 58px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  letter-spacing: 0 !important;
+}
+nav.tabbed.expressive a#tab-music-player {
+  display: var(--player-tab-display, flex) !important;
+}
+a.player-tabs .icon-i {
+  width: 26px !important;
+  height: 26px !important;
+}
+#tab-indicator {
+  display: var(--player-tab-display, block) !important;
+  border-radius: 29px !important;
+  box-shadow: none !important;
+}
+
+/* Only the open tab shows its name. While a wide card shows the player, that is the queue. */
+#tab-music-player {
+  --tab-name: 'Player';
+}
+#tab-queue {
+  --tab-name: 'Warteschlange';
+}
+#tab-media-browser {
+  --tab-name: 'Mediathek';
+}
+#tab-players {
+  --tab-name: 'Lautsprecher';
+}
+nav.tabbed.expressive a.player-tabs:has(.icon-i.active),
+nav.tabbed.expressive:has(#tab-music-player .icon-i.active) a#tab-queue {
+  background: var(--active-tab-background, none) !important;
+  border-radius: 29px !important;
+}
+nav.tabbed.expressive a.player-tabs:has(.icon-i.active) {
+  gap: 0 !important;
+}
+nav.tabbed.expressive a.player-tabs:has(.icon-i.active) .icon-i,
+nav.tabbed.expressive a.player-tabs:has(.icon-i.active) .icon-i ha-svg-icon {
+  width: 22px !important;
+  height: 22px !important;
+  --mdc-icon-size: 22px !important;
+}
+nav.tabbed.expressive:has(#tab-music-player .icon-i.active) a#tab-queue::after {
+  --tab-name: var(--default-tab-name, none);
+}
+/* beercss uses ::after for its ripple, so all of that has to be undone. */
+nav.tabbed.expressive a.player-tabs:has(.icon-i.active)::after,
+nav.tabbed.expressive:has(#tab-music-player .icon-i.active) a#tab-queue::after {
+  content: var(--tab-name) !important;
+  position: relative !important;
+  inset: auto !important;
+  z-index: 2;
+  width: auto !important;
+  height: 12px !important;
+  margin: 0 !important;
+  background: none !important;
+  opacity: 1 !important;
+  transition: none !important;
+  font: 500 10px/12px var(--ha-font-family-body);
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  color: var(--primary-text-color) !important;
+}

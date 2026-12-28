@@ -1,0 +1,72 @@
+/* Queue, library and speakers: a dark sheet across the full width that slides over the player.
+   Only transform and opacity change, so that the movement stays smooth. */
+:host {
+  --sheet-offset: translate3d(0, calc(var(--popup-height) + 12px), 0);
+  display: block !important;
+  position: relative !important;
+  isolation: isolate !important;
+  height: var(--popup-height) !important;
+}
+:host::before {
+  content: '';
+  position: absolute;
+  inset: 0 -18px -10px;
+  z-index: -1;
+  background: var(--primary-background-color);
+  border-radius: 24px 24px 0 0;
+  pointer-events: none;
+}
+:host([data-wide])::before {
+  border-radius: 24px 0 0;
+}
+
+/* The list ends above the navigation. */
+.list.expressive {
+  box-sizing: border-box !important;
+  height: calc(100% - 68px) !important;
+  margin-top: 8px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+
+:host([data-sheet='preparing']) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+:host([data-sheet='closing']) {
+  pointer-events: none !important;
+}
+:host(:is([data-sheet='below'], [data-sheet='closing']))::before,
+:host(:is([data-sheet='below'], [data-sheet='closing']))
+  :is(.list, .mass-browser, #library-tabs, #search-types) {
+  transform: var(--sheet-offset);
+  will-change: transform;
+}
+:host([data-sheet='open'])::before,
+:host([data-sheet='open']) :is(.list, .mass-browser, #library-tabs, #search-types) {
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+:host([data-sheet='closing'])::before,
+:host([data-sheet='closing']) :is(.list, .mass-browser, #library-tabs, #search-types) {
+  transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:host(:is([data-sheet='below'], [data-sheet='closing'])) mpc-section-header {
+  opacity: 0;
+}
+:host([data-sheet='closing']) mpc-section-header {
+  transition: opacity 0.14s linear;
+}
+:host([data-sheet='open']) mpc-section-header {
+  transition: opacity 0.2s linear 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host([data-sheet])::before,
+  :host([data-sheet]) :is(.list, .mass-browser, #library-tabs, #search-types) {
+    transition: none !important;
+  }
+}

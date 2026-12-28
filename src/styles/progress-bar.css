@@ -1,0 +1,44 @@
+.progress {
+  display: flex !important;
+  flex-direction: column-reverse !important;
+  padding: 10px 0 0 !important;
+}
+.progress #time {
+  align-self: center !important;
+}
+.progress #progress-div {
+  align-self: stretch !important;
+  margin-bottom: 0 !important;
+}
+.time-expressive {
+  font-size: 13px !important;
+  font-stretch: 100% !important;
+  line-height: 18px !important;
+  color: var(--secondary-text-color) !important;
+}
+
+/* Plain line instead of the wavy bar: full length below, the remaining part on top of it */
+#progress-bar,
+#progress-handle {
+  opacity: 0 !important;
+}
+#progress-div::before {
+  content: '' !important;
+  position: absolute !important;
+  top: calc(50% - 2px) !important;
+  right: 0 !important;
+  left: 0 !important;
+  height: 5px !important;
+  background: var(--primary-text-color) !important;
+  border-radius: 3px !important;
+}
+.prog-incomplete {
+  --height: 5px !important;
+  top: calc(50% - 2px) !important;
+  background: color-mix(
+    in srgb,
+    var(--primary-text-color) 22%,
+    var(--card-background-color)
+  ) !important;
+  border-radius: 0 3px 3px 0 !important;
+}

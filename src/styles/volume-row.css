@@ -1,0 +1,29 @@
+#volume {
+  box-sizing: border-box !important;
+  height: 54px !important;
+  margin: 0 !important;
+  /* Room for the favorite button on the right */
+  padding: 0 58px 0 8px !important;
+  background: var(--card-background-color) !important;
+  border-radius: var(--ha-card-border-radius) !important;
+  box-shadow: var(--ha-card-box-shadow) !important;
+}
+#button-mute {
+  order: -1 !important;
+  margin: 0 6px 0 0 !important;
+}
+.svg.plain {
+  width: 24px !important;
+  height: 24px !important;
+}
+#ticks {
+  display: none !important;
+}
+#div-slider,
+#div-slider #volume-slider {
+  --control-slider-thickness: 28px !important;
+  --control-slider-border-radius: 14px !important;
+  height: 28px !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}

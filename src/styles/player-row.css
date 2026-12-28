@@ -1,0 +1,154 @@
+:host {
+  display: block !important;
+  position: relative !important;
+}
+
+/* The card shows a data URL when a speaker has no cover. */
+img.thumbnail[src^='data:'] {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Crect width='50' height='50' fill='%238088cf' fill-opacity='.22'/%3E%3Cpath transform='translate(12 12) scale(1.08)' fill='%237079cc' d='M12 12A3 3 0 0 0 9 15A3 3 0 0 0 12 18A3 3 0 0 0 15 15A3 3 0 0 0 12 12M12 20A5 5 0 0 1 7 15A5 5 0 0 1 12 10A5 5 0 0 1 17 15A5 5 0 0 1 12 20M12 4A2 2 0 0 1 14 6A2 2 0 0 1 12 8A2 2 0 0 1 10 6A2 2 0 0 1 12 4M17 2H7C5.89 2 5 2.89 5 4V20A2 2 0 0 0 7 22H17A2 2 0 0 0 19 20V4C19 2.89 18.1 2 17 2Z'/%3E%3C/svg%3E");
+}
+
+/* Status below the name, see speaker-status.js */
+.title.expressive {
+  line-height: 20px !important;
+}
+.title.expressive::after {
+  content: var(--speaker-status) !important;
+  display: block !important;
+  overflow: hidden !important;
+  font: 400 12.5px/17px var(--ha-font-family-body) !important;
+  letter-spacing: 0 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  color: var(--speaker-status-color) !important;
+}
+/* Leaves room for the moving bars of a playing speaker. */
+.title-bars:has(.audio-bars) .title.expressive::after {
+  max-width: calc(100% - 38px) !important;
+}
+:host([data-volume]) .title-bars:has(.audio-bars) .title.expressive {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+/* Button to group: plus in a dark circle, check mark on the accent color when grouped.
+   The card styles a single button with :only-of-type, so that selector is needed here too. */
+.action-button.expressive,
+.action-button.expressive:only-of-type,
+.action-button.expressive:only-of-type:hover {
+  --button-button-height: 40px !important;
+  --button-button-width: 40px !important;
+  --used-button-height: 40px !important;
+  --used-button-width: 40px !important;
+  --button-border-radius: 50% !important;
+  --ha-button-start-border-radius: 50% !important;
+  --ha-button-end-border-radius: 50% !important;
+  --used-button-background-color: var(--primary-background-color) !important;
+  --md-sys-elevation-level1: none !important;
+  --md-sys-elevation-level2: none !important;
+  position: relative;
+  width: 40px !important;
+  background: none !important;
+}
+.svg-action-button {
+  opacity: 0 !important;
+}
+.action-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  margin: auto;
+  background: var(--primary-text-color);
+  -webkit-mask: var(--icon-plus) center / contain no-repeat;
+  mask: var(--icon-plus) center / contain no-repeat;
+  pointer-events: none;
+}
+:host([data-joined]) .action-button.expressive:only-of-type {
+  --used-button-background-color: var(--primary-color) !important;
+}
+:host([data-joined]) .action-button::before {
+  background: #fff;
+  -webkit-mask-image: var(--icon-check);
+  mask-image: var(--icon-check);
+}
+
+/* Spinner while the speakers are regrouped */
+:host([data-pending]) .action-button {
+  pointer-events: none;
+}
+:host([data-pending]) .action-button::before {
+  opacity: 0;
+}
+:host([data-pending]) .action-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  border: 2px solid var(--primary-color);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+:host([data-pending][data-joined]) .action-button::after {
+  border-color: #fff;
+  border-right-color: transparent;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Grouped speaker: volume below the name, all in one tile */
+:host([data-volume]) {
+  margin: 0.15rem 0.15rem 6px;
+  padding-bottom: 10px;
+  background: var(--card-background-color);
+  border-radius: 16px;
+}
+:host([data-volume][data-selected]) {
+  background: var(--tinted-color);
+}
+:host([data-volume]) ha-list-item-button.button.expressive {
+  margin: 0 !important;
+  background: none !important;
+}
+:host([data-volume]) .title-bars {
+  max-width: calc(100% - 100px) !important;
+}
+:host([data-volume]) .divider {
+  display: none !important;
+}
+#volume-control {
+  padding: 4px 12px 0;
+}
+#volume-control ha-control-slider {
+  --control-slider-color: var(--primary-color);
+  --control-slider-background: var(--primary-color);
+  --control-slider-background-opacity: 0.2;
+  --control-slider-thickness: 28px;
+  --control-slider-border-radius: 14px;
+  width: 100%;
+  height: 28px;
+}
+#volume-control .value {
+  position: absolute;
+  top: 0;
+  right: 56px;
+  display: flex;
+  align-items: center;
+  height: var(--media-row-height, 56px);
+  font: 500 15px/20px var(--ha-font-family-body);
+  letter-spacing: -0.2px;
+  color: var(--secondary-text-color);
+  pointer-events: none;
+}
+:host([data-selected]:not([data-button])) #volume-control .value {
+  right: 14px;
+}

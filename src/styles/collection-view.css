@@ -1,0 +1,146 @@
+/* Page of an album, artist, playlist or podcast: small cover, title and play button in one row */
+:host {
+  --view-header-height: 120px !important;
+  --view-header-min-height: 120px !important;
+  --header-expanded-menu-icon-size: 48px !important;
+  --header-collapsed-menu-icon-size: 48px !important;
+  --header-expanded-menu-control-size: 48px !important;
+  --header-collapsed-menu-control-size: 48px !important;
+}
+#container,
+#header,
+#virtualizer,
+#browser-view {
+  background: transparent !important;
+}
+#header {
+  box-sizing: border-box !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 0 6px 0 12px !important;
+}
+#collection-image {
+  position: static !important;
+  flex: none !important;
+  width: 96px !important;
+  height: 96px !important;
+  margin: 0 !important;
+}
+#img-header {
+  border-radius: 0 !important;
+  object-fit: cover !important;
+}
+
+#overview {
+  flex: 1 1 0 !important;
+  justify-items: start !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  margin: 0 58px 0 0 !important;
+  padding: 0 !important;
+  text-align: left !important;
+  container-type: inline-size;
+}
+#title {
+  font: 700 20px/26px var(--ha-font-family-body) !important;
+  font-variation-settings: normal !important;
+  letter-spacing: -0.4px !important;
+  text-align: left !important;
+  text-transform: none !important;
+  color: var(--primary-text-color) !important;
+}
+#title-text {
+  max-width: 100cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#collection-info {
+  font-size: 13px !important;
+  text-align: left !important;
+}
+#tracks-length,
+#playlist-duration,
+#playlist-owner,
+#collection-artists,
+#collection-year,
+#collection-description {
+  margin: 0 !important;
+  padding: 0 !important;
+  font: 400 13px/18px var(--ha-font-family-body) !important;
+  font-variation-settings: normal !important;
+  text-align: left !important;
+  text-transform: none !important;
+  color: var(--secondary-text-color) !important;
+}
+#collection-description {
+  display: -webkit-box !important;
+  overflow: hidden !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+}
+
+/* Play button: dark circle with a plain icon */
+#enqueue {
+  position: absolute !important;
+  top: 36px !important;
+  right: 6px !important;
+  bottom: auto !important;
+  --md-sys-elevation-level1: none !important;
+  --md-sys-elevation-level2: none !important;
+}
+#enqueue::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 26px;
+  height: 26px;
+  margin: auto;
+  background: var(--primary-text-color);
+  -webkit-mask: var(--icon-play) center / contain no-repeat;
+  mask: var(--icon-play) center / contain no-repeat;
+  pointer-events: none;
+}
+mpc-menu-button {
+  --menu-button-background-color: var(--card-background-color) !important;
+}
+mpc-menu-button::part(menu-svg) {
+  opacity: 0 !important;
+}
+
+/* The tracks end above the navigation. */
+#container,
+#tracks-container {
+  height: calc(var(--popup-height) - 120px) !important;
+}
+#tracks {
+  height: calc(var(--popup-height) - 240px) !important;
+  padding-bottom: 0 !important;
+}
+#tracks-padding {
+  height: 0 !important;
+}
+
+/* Artists: where the tracks come from, see artist-tracks.js */
+:host([data-popular]) #tracks-length::before {
+  content: 'Beliebt · ';
+}
+:host([data-searching]) #tracks-length {
+  font-size: 0 !important;
+}
+:host([data-searching]) #tracks-length::after {
+  content: 'Titel werden gesucht …';
+  font-size: 13px;
+}
+:host([data-empty]) :is(.loading-indicator, #tracks-length) {
+  display: none !important;
+}
+:host([data-empty]) #tracks::before {
+  content: 'Keine Titel gefunden';
+  display: block;
+  padding: 32px 16px;
+  font: 400 15px/20px var(--ha-font-family-body);
+  text-align: center;
+  color: var(--secondary-text-color);
+}
