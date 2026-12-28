@@ -36,12 +36,12 @@ function prerender(tabs) {
   const card = findUnusedCard(tabs);
   const content = tabs.shadowRoot.querySelector('.content-container');
   if (!card || !content?.offsetWidth) return;
+  // Laid out in full size, otherwise long lists would not draw their rows yet.
   const stage = createElement('div', { inert: true }, card);
   Object.assign(stage.style, {
     position: 'absolute',
+    top: '0',
     width: `${content.offsetWidth}px`,
-    height: '0',
-    overflow: 'hidden',
     visibility: 'hidden',
   });
   tabs.shadowRoot.append(stage);
