@@ -1,0 +1,6 @@
+{
+  "name": "Music Assistant Player Card Addon",
+  "filename": "mass-player-card-addon.js",
+  "content_in_root": true,
+  "render_readme": true
+}
