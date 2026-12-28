@@ -1,3 +1,81 @@
 # mass-player-card-addon
 
 Aussehen und Verbesserungen für die [mass-player-card](https://github.com/droans/mass-player-card) in Home Assistant. Die Karte selbst bleibt unverändert, das Addon ergänzt sie beim Laden.
+
+## Was es ändert
+
+**Aussehen**
+
+- Farben und Schrift kommen vom Theme statt vom Cover, Cover sind eckig.
+- Warteschlange, Mediathek und Lautsprecher fahren als Fläche über den Player. Ab 640 px Breite steht der Player links, die andere Ansicht rechts.
+- Die Mediathek hat Reiter statt eines Filtermenüs, die Suche hat Reiter für Titel, Künstler, Alben und so weiter.
+
+**Lautsprecher**
+
+- Lautstärke je Lautsprecher und für alle zusammen, direkt in der Liste.
+- Koppeln und Entkoppeln zeigt sofort das Ziel, statt mehrere Sekunden zwischen Zwischenständen zu springen.
+- Auch der führende Lautsprecher lässt sich aus der Gruppe nehmen.
+- Unter jedem Namen steht, was dort läuft.
+
+**Verhalten**
+
+- Die Suche zeigt zuerst die Treffer aus der eigenen Mediathek und hängt die Online-Treffer an.
+- Künstlerseiten zeigen Titel, auch wenn Music Assistant keine liefert.
+- Musik, die direkt aus Spotify oder über AirPlay kommt, erscheint im Player.
+- Die Mediathek wird höchstens alle fünf Minuten neu geladen statt bei jedem Öffnen, und Cover kommen in passender Größe.
+
+## Voraussetzungen
+
+- mass-player-card 2.9.2. Das Addon greift in das Innere der Karte ein. Nach einem Update der Karte kann deshalb etwas nicht mehr passen.
+- In der Karte ist `expressive: true` gesetzt.
+
+## Installation
+
+1. In HACS oben rechts auf die drei Punkte und dann auf „Benutzerdefinierte Repositories“ tippen.
+2. Die Adresse dieses Repositorys eintragen und als Typ „Dashboard“ wählen.
+3. „Music Assistant Player Card Addon“ öffnen und herunterladen.
+4. Die Seite neu laden.
+
+Zum Entfernen genügt es, das Addon in HACS zu löschen und die Seite neu zu laden.
+
+## Einstellungen
+
+Alles ist freiwillig.
+
+**Höhe.** Die Karte ist 720 px hoch. Eine andere Höhe setzt du über eine CSS-Variable auf der Karte oder einem Element darum herum:
+
+```yaml
+--media-popup-height: min(809px, calc(100dvh - 148px))
+```
+
+**Popup.** Liegt die Karte in einem Popup mit dem Hash `#media-popup`, wählt das Addon bei jedem Öffnen den Lautsprecher, der gerade spielt.
+
+**Bestimmter Lautsprecher.** Eine Taste im Dashboard kann vorgeben, welcher Lautsprecher beim Öffnen erscheint:
+
+```js
+(window.massPlayerCardAddon ??= {}).nextSpeaker = 'media_player.kueche';
+```
+
+**Sender.** Ein Abschnitt mit dem Namen „Sender“ erscheint auch auf der Startseite der Mediathek. Radiosender, die dein Musikdienst gerade empfiehlt, kommen von selbst dazu:
+
+```yaml
+media_browser:
+  sections:
+    - name: Sender
+      image: https://example.com/sender.jpg
+      items:
+        - name: Mein Sender
+          image: https://example.com/mein-sender.jpg
+          media_content_id: library://radio/1
+          media_content_type: radio
+```
+
+## Entwicklung
+
+Der Quelltext liegt in `src/`: je Funktion eine Datei in `features/`, je Baustein der Karte eine Datei in `styles/`. `mass-player-card-addon.js` wird daraus gebaut und nicht von Hand geändert.
+
+```sh
+npm install
+npm run lint
+npm run build
+```
