@@ -510,7 +510,9 @@ customElements.whenDefined('mass-player-card').then(() => {
     const feld = (name) => karte.shadowRoot.querySelector('wa-tab-panel[name="' + name + '"]');
     const bild = () => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
     const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-    const messen = (el) => { const los = (w) => { for (const x of w?.querySelectorAll('*') ?? []) { if (x.localName === 'lit-virtualizer') for (const z of [x, x.parentElement]) z?.dispatchEvent(new Event('scroll')); if (x.shadowRoot && x.localName.startsWith('mpc-') && !/row|card$/.test(x.localName)) los(x.shadowRoot); } }; los(el.shadowRoot); };
+    /* Solange das Blatt fährt, steht die Liste außerhalb des Bildes: ohne diese Sperre wirft sie alle Zeilen weg und baut sie am Ende neu (rund 0,2 s Ruckeln) */
+    const halten = (x, el) => { const v = x[Object.getOwnPropertySymbols(x).find((z) => typeof x[z]?._updateView === 'function')]; if (!v || Object.hasOwn(v, '_updateView')) return; const alt = v._updateView; v._updateView = function () { if (x.childElementCount > 1 && ['unten', 'auf', 'ab'].includes(el.dataset.blatt)) return; return alt.apply(this, arguments); }; };
+    const messen = (el) => { const los = (w) => { for (const x of w?.querySelectorAll('*') ?? []) { if (x.localName === 'lit-virtualizer') { halten(x, el); for (const z of [x, x.parentElement]) z?.dispatchEvent(new Event('scroll')); } if (x.shadowRoot && x.localName.startsWith('mpc-') && !/row|card$/.test(x.localName)) los(x.shadowRoot); } }; los(el.shadowRoot); };
     const nachmessen = async (el, nr) => { for (const t of [0, 250, 500, 1200]) { await warte(t); if (nr !== lauf) return; messen(el); } };
     const zeigen = async (von, nach) => {
       const nr = ++lauf; const unten = feld(player)?.firstElementChild;
