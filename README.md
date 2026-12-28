@@ -2,27 +2,43 @@
 
 Aussehen und Verbesserungen für die [mass-player-card](https://github.com/droans/mass-player-card) in Home Assistant. Die Karte selbst bleibt unverändert, das Addon ergänzt sie beim Laden.
 
+![Player links, Warteschlange rechts](images/uebersicht.webp)
+
 ## Was es ändert
 
-**Aussehen**
+### Player
 
-- Farben und Schrift kommen vom Theme statt vom Cover, Cover sind eckig.
-- Warteschlange, Mediathek und Lautsprecher fahren als Fläche über den Player. Ab 640 px Breite steht der Player links, die andere Ansicht rechts.
-- Die Mediathek hat Reiter statt eines Filtermenüs, die Suche hat Reiter für Titel, Künstler, Alben und so weiter.
+Farben und Schrift kommen vom Theme statt vom Cover, Cover sind eckig. Unter dem Namen des Lautsprechers steht, wo gerade Musik läuft. Auch Musik, die direkt aus Spotify oder über AirPlay kommt, erscheint im Player.
 
-**Lautsprecher**
+|                                Ohne Addon                                 |                             Mit Addon                             |
+| :-----------------------------------------------------------------------: | :---------------------------------------------------------------: |
+| <img src="images/player-vorher.webp" width="300" alt="Player ohne Addon"> | <img src="images/player.webp" width="300" alt="Player mit Addon"> |
 
-- Lautstärke je Lautsprecher und für alle zusammen, direkt in der Liste.
-- Koppeln und Entkoppeln zeigt sofort das Ziel, statt mehrere Sekunden zwischen Zwischenständen zu springen.
-- Auch der führende Lautsprecher lässt sich aus der Gruppe nehmen.
-- Unter jedem Namen steht, was dort läuft.
+### Lautsprecher
 
-**Verhalten**
+Jeder verbundene Lautsprecher hat seine eigene Lautstärke, dazu gibt es einen Regler für alle zusammen. Unter jedem Namen steht, was dort läuft. Koppeln und Entkoppeln zeigt sofort das Ziel, statt mehrere Sekunden zwischen Zwischenständen zu springen. Auch der führende Lautsprecher lässt sich aus der Gruppe nehmen.
 
-- Die Suche zeigt zuerst die Treffer aus der eigenen Mediathek und hängt die Online-Treffer an.
-- Künstlerseiten zeigen Titel, auch wenn Music Assistant keine liefert.
-- Musik, die direkt aus Spotify oder über AirPlay kommt, erscheint im Player.
-- Die Mediathek wird höchstens alle fünf Minuten neu geladen statt bei jedem Öffnen, und Cover kommen in passender Größe.
+|                                      Ohne Addon                                       |                                   Mit Addon                                   |
+| :-----------------------------------------------------------------------------------: | :---------------------------------------------------------------------------: |
+| <img src="images/lautsprecher-vorher.webp" width="300" alt="Lautsprecher ohne Addon"> | <img src="images/lautsprecher.webp" width="300" alt="Lautsprecher mit Addon"> |
+
+### Warteschlange und Mediathek
+
+Beide fahren als Fläche über den Player. Ab 640 px Breite steht der Player links, die andere Ansicht rechts. Die Mediathek hat Reiter statt eines Filtermenüs. Sie wird höchstens alle fünf Minuten neu geladen statt bei jedem Öffnen, und Cover kommen in passender Größe.
+
+|                             Warteschlange                             |                           Mediathek                           |
+| :-------------------------------------------------------------------: | :-----------------------------------------------------------: |
+| <img src="images/warteschlange.webp" width="300" alt="Warteschlange"> | <img src="images/mediathek.webp" width="300" alt="Mediathek"> |
+
+### Suche und Künstler
+
+Die Suche hat Reiter für Titel, Künstler, Alben und so weiter. Sie zeigt zuerst die Treffer aus der eigenen Mediathek und hängt die Online-Treffer an. Künstlerseiten zeigen Titel, auch wenn Music Assistant keine liefert.
+
+|                         Suche                         |                             Künstler                              |
+| :---------------------------------------------------: | :---------------------------------------------------------------: |
+| <img src="images/suche.webp" width="300" alt="Suche"> | <img src="images/kuenstler.webp" width="300" alt="Künstlerseite"> |
+
+Die Bilder zeigen erfundene Musik und das Theme [HA Clean](https://github.com/Sierra0098/ha-clean-theme). Mit einem anderen Theme sehen die Farben entsprechend anders aus.
 
 ## Voraussetzungen
 
