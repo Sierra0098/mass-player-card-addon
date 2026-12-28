@@ -62,6 +62,8 @@ function patchHass() {
       },
     });
   });
+  // A card that was there before the addon already has its states. Pass them through the filters.
+  onRenderRoot(CARD, (card) => queueMicrotask(() => refreshStates(card)));
 }
 
 function applyFilters(card, hass) {

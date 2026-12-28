@@ -138,6 +138,7 @@
         }
       });
     });
+    onRenderRoot(CARD, (card) => queueMicrotask(() => refreshStates(card)));
   }
   function applyFilters(card, hass) {
     const changed = {};
