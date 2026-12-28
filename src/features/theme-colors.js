@@ -1,9 +1,9 @@
 import { onCard } from '../lib/card.js';
 
 /**
- * For every new cover the card works out a color scheme from all of its pixels. That blocks the
- * browser for up to a second, and card.css replaces those colors with the ones of the theme
- * anyway. Without a cover the card derives the scheme from the theme's primary color instead.
+ * For every new cover the card reads all of its pixels to work out a color scheme, although card.css
+ * replaces most of those colors with the ones of the theme. Without a cover it skips that work and
+ * derives the scheme from the primary color of the theme.
  */
 export const installThemeColors = () =>
   onCard('theme colors', (card) => {
