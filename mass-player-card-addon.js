@@ -705,8 +705,9 @@ customElements.whenDefined('mpc-player-row').then(() => {
   const stimmt = () => [...soll].every(([id, { gruppe }]) => { const g = glieder(id); return g.length === gruppe.length && gruppe.every((x) => g.includes(x)); });
   const loesen = async (id, rest, lief) => {
     if (glieder(id).length) await ha().callService('media_player', 'unjoin', { entity_id: [id] });
-    for (let i = 0; i < 50 && glieder(id).some((x) => rest.includes(x)); i++) await warte(100);
-    if (rest.length < 2 || glieder(id).some((x) => rest.includes(x))) return;
+    /* Zwischenstände abwarten: gelöst ist er erst, wenn er eine halbe Sekunde lang nicht mehr dabei ist */
+    const dabei = () => glieder(id).some((x) => rest.includes(x)); for (let i = 0, ruhe = 0; i < 80 && ruhe < 5; i++) { ruhe = dabei() ? 0 : ruhe + 1; await warte(100); }
+    if (rest.length < 2 || dabei()) return;
     const zusammen = () => rest.every((x) => glieder(rest[0]).includes(x)); const einzeln = () => rest.every((x) => !glieder(x).length);
     /* Läuft Musik, baut Music Assistant die übrige Gruppe selbst neu auf. Läuft nichts, löst es sie ganz auf: dann hier wieder verbinden, sobald alle einzeln gemeldet sind */
     for (let i = 0, ruhe = 0; i < (lief ? 100 : 30) && !zusammen() && ruhe < (lief ? 50 : 6); i++) { ruhe = einzeln() ? ruhe + 1 : 0; await warte(100); }
