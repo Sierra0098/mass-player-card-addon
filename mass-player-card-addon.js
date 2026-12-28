@@ -727,6 +727,55 @@
     }
   }
 
+  // src/features/library-loading.js
+  var MAX_AGE = 5 * 6e4;
+  var PUBLISH_DELAY = 100;
+  var unpublished = /* @__PURE__ */ new WeakMap();
+  var loads = /* @__PURE__ */ new WeakMap();
+  var isPatched = false;
+  var installLibraryLoading = () => onCard("library loading", (card) => {
+    const library = card._controller.Browser;
+    if (!isPatched) {
+      isPatched = true;
+      patchLibrary(Object.getPrototypeOf(library));
+    }
+    card.addEventListener("cards-updated", (event) => {
+      if (event.detail.section !== "all") return;
+      loads.set(library, { time: Date.now(), providers: providersOf(library) });
+    });
+  });
+  function patchLibrary(prototype) {
+    const { resetAndGenerateSections } = prototype;
+    prototype.resetAndGenerateSections = function() {
+      if (!isFresh(this)) resetAndGenerateSections.call(this);
+    };
+    Object.defineProperty(prototype, "items", {
+      configurable: true,
+      get() {
+        return unpublished.get(this) ?? this._items.value;
+      },
+      set(items) {
+        if (!items) return;
+        if (!unpublished.has(this)) setTimeout(() => publish(this), PUBLISH_DELAY);
+        unpublished.set(this, items);
+      }
+    });
+  }
+  function publish(library) {
+    const isReloading = library._updatingCards && library._items.value?.recents?.main.length > 0;
+    if (isReloading) {
+      setTimeout(() => publish(library), PUBLISH_DELAY);
+      return;
+    }
+    library._items.setValue({ ...unpublished.get(library) });
+    unpublished.delete(library);
+  }
+  function isFresh(library) {
+    const { time, providers } = loads.get(library) ?? {};
+    return Date.now() - time < MAX_AGE && providers === providersOf(library);
+  }
+  var providersOf = (library) => (library.massUserInfo?.provider_filter ?? []).join();
+
   // src/features/library-tabs.js
   var TAG = "mpc-media-browser";
   var SECTIONS = [
@@ -2133,6 +2182,7 @@ mpc-section-header {
     installActiveSpeaker();
     installQueue();
     installSheetNavigation();
+    installLibraryLoading();
     installLibraryTabs();
     installSearch();
     installStations();
