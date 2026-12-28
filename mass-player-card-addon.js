@@ -734,7 +734,7 @@ customElements.whenDefined('mpc-player-row').then(() => {
           for (let i = 0, ruhe = 0; !offen && i < 80 && ruhe < 8; i++) { ruhe = stimmt() ? ruhe + 1 : 0; await warte(100); }
           if (!offen) {
             const a = steuer.activeEntityId; const fuehrt = glieder(a)[0]; if (fuehrt && fuehrt !== a) steuer.activeEntityId = fuehrt;
-            await steuer.ActivePlayer?.setCanGroupWith?.(); if (!offen) { soll.clear(); zeigen(karte); liste.requestUpdate('regler', true); }
+            await steuer.ActivePlayer?.setCanGroupWith?.(); if (!steuer.ActivePlayer?.canGroupWith?.length) { await warte(1000); await steuer.ActivePlayer?.setCanGroupWith?.(); } if (!offen) { soll.clear(); zeigen(karte); liste.requestUpdate('regler', true); }
           }
           this.removeAttribute('data-wartet');
         });
@@ -884,7 +884,7 @@ customElements.whenDefined('mpc-collection-track-row').then(() => {
 customElements.whenDefined('mpc-queue-card').then(() => {
   if (window.__musikLeer) return; window.__musikLeer = true;
   const P = customElements.get('mpc-queue-card').prototype; const alt = P.updated;
-  P.updated = function (...w) { alt?.apply(this, w); this.toggleAttribute('data-leer', !this.queue?.length); const q = this.queue?.[0]; this.toggleAttribute('data-fremd', q?.queue_item_id === 'fremd'); if (q?.queue_item_id === 'fremd') window.__musikApp?.(this, q); const v = this.shadowRoot?.querySelector('lit-virtualizer'); if (v) setTimeout(() => v.dispatchEvent(new Event('scroll')), 150); };
+  P.updated = function (...w) { alt?.apply(this, w); this.toggleAttribute('data-leer', !this.queue?.length); const q = this.queue?.[0]; this.toggleAttribute('data-fremd', q?.queue_item_id === 'fremd'); if (q?.queue_item_id === 'fremd') window.__musikApp?.(this, q); const v = this.shadowRoot?.querySelector('lit-virtualizer'); /* Nicht während die Fläche fährt: sonst misst die Liste am falschen Ort, wirft Zeilen weg und baut sie danach alle neu */ if (v) setTimeout(() => { if (!this.hasAttribute('data-blatt')) v.dispatchEvent(new Event('scroll')); }, 150); };
 });
 /* Musik aus einer anderen App: Hinweis und Link in der Warteschlange. Bei AirPlay nennt der Lautsprecher die App meist nicht, dann Apple Music */
 window.__musikApp ??= (karte, q) => {
