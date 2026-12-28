@@ -1467,6 +1467,11 @@
   var idsOf = (cards) => (cards ?? []).map((card) => card.data.media_content_id).join();
   var sameItems = (a, b) => idsOf(a) === idsOf(b);
 
+  // src/features/theme-colors.js
+  var installThemeColors = () => onCard("theme colors", (card) => {
+    card._controller.ActivePlayer.getActiveArtwork = () => void 0;
+  });
+
   // src/features/volume.js
   var FEATURE3 = "volume";
   var REPORT_TIMEOUT = 4e3;
@@ -2117,6 +2122,7 @@ mpc-section-header {
     addon.version = "1.0.0";
     console.info(`mass-player-card-addon ${"1.0.0"}`);
     installStyles();
+    installThemeColors();
     installStableStartup();
     installPrerender();
     installCovers();

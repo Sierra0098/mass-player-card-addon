@@ -11,6 +11,7 @@ import { installSheetNavigation } from './features/sheet-navigation.js';
 import { installSpeakerStatus } from './features/speaker-status.js';
 import { installStableStartup } from './features/stable-startup.js';
 import { installStations } from './features/stations.js';
+import { installThemeColors } from './features/theme-colors.js';
 import { installVolume } from './features/volume.js';
 import { installStyles } from './styles.js';
 
@@ -21,6 +22,7 @@ if (!addon.version) {
   console.info(`mass-player-card-addon ${__VERSION__}`);
 
   installStyles();
+  installThemeColors();
   installStableStartup();
   installPrerender();
   installCovers();
