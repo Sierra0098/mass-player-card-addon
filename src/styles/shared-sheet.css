@@ -39,18 +39,18 @@
 }
 :host(:is([data-sheet='below'], [data-sheet='closing']))::before,
 :host(:is([data-sheet='below'], [data-sheet='closing']))
-  :is(.list, .mass-browser, #library-tabs, #search-types) {
+  :is(.list, .mass-browser, [role='tablist']) {
   transform: var(--sheet-offset);
   will-change: transform;
 }
 :host([data-sheet='open'])::before,
-:host([data-sheet='open']) :is(.list, .mass-browser, #library-tabs, #search-types) {
+:host([data-sheet='open']) :is(.list, .mass-browser, [role='tablist']) {
   transform: translate3d(0, 0, 0);
   transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);
   will-change: transform;
 }
 :host([data-sheet='closing'])::before,
-:host([data-sheet='closing']) :is(.list, .mass-browser, #library-tabs, #search-types) {
+:host([data-sheet='closing']) :is(.list, .mass-browser, [role='tablist']) {
   transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -66,7 +66,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   :host([data-sheet])::before,
-  :host([data-sheet]) :is(.list, .mass-browser, #library-tabs, #search-types) {
+  :host([data-sheet]) :is(.list, .mass-browser, [role='tablist']) {
     transition: none !important;
   }
 }

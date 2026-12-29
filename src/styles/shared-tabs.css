@@ -1,11 +1,11 @@
 /* Tab bars of the library, see library-tabs.js. Only the selected tab shows its name. */
-#library-tabs,
-#search-types {
+[role='tablist'] {
   display: none;
   position: absolute;
 }
 :host([data-tabs]) #library-tabs,
-:host([data-search]) #search-types {
+:host([data-search]) #search-types,
+:host([data-sources]) #playlist-sources {
   display: flex;
 }
 #library-tabs {
@@ -15,7 +15,7 @@
   z-index: 3;
   gap: 8px;
 }
-#search-types {
+:is(#search-types, #playlist-sources) {
   top: 60px;
   right: -18px;
   left: -18px;
@@ -26,7 +26,7 @@
   overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
-#search-types::-webkit-scrollbar {
+:is(#search-types, #playlist-sources)::-webkit-scrollbar {
   display: none;
 }
 
@@ -66,11 +66,11 @@
   height: 20px;
 }
 /* Seven types have to fit next to each other. */
-#search-types [role='tab'] {
+:is(#search-types, #playlist-sources) [role='tab'] {
   gap: 7px;
   min-width: 43px;
   padding: 0 10px;
 }
-#search-types [role='tab'][aria-selected='true'] {
+:is(#search-types, #playlist-sources) [role='tab'][aria-selected='true'] {
   padding: 0 15px;
 }

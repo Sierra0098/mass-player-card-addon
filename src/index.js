@@ -6,6 +6,7 @@ import { installGrouping } from './features/grouping.js';
 import { installLibraryLoading } from './features/library-loading.js';
 import { installLibraryPaging } from './features/library-paging.js';
 import { installLibraryTabs } from './features/library-tabs.js';
+import { installPlaylistSources } from './features/playlist-sources.js';
 import { installPrerender } from './features/prerender.js';
 import { installQueue } from './features/queue.js';
 import { installQueueOrder } from './features/queue-order.js';
@@ -48,6 +49,7 @@ if (!addon.version) {
   installLibraryLoading();
   installLibraryPaging();
   installLibraryTabs();
+  installPlaylistSources();
   installSearch();
   installStations();
   installArtistTracks();

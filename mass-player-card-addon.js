@@ -315,8 +315,8 @@
   function appendWhenLoaded(view, topTracks, isShown) {
     topTracks.then((popular) => {
       if (!isShown() || !view.tracks?.length) return;
-      const known = new Set(view.tracks.map((track) => normalize(track.media_title)));
-      const additional = popular.filter((track) => !known.has(normalize(track.media_title)));
+      const known2 = new Set(view.tracks.map((track) => normalize(track.media_title)));
+      const additional = popular.filter((track) => !known2.has(normalize(track.media_title)));
       if (additional.length) view.tracks = [...view.tracks, ...additional];
     }).catch(() => {
     });
@@ -814,18 +814,198 @@
   }
   var providersOf = (library) => (library.massUserInfo?.provider_filter ?? []).join();
 
+  // src/lib/mass-user.js
+  var sourceRequests = /* @__PURE__ */ new Map();
+  function massUserOf(config) {
+    const user = config?.user;
+    if (!Array.isArray(user)) return user || void 0;
+    const hassUserId = getHass().user.id;
+    return user.find((entry) => entry.hass_user_id === hassUserId)?.mass_username;
+  }
+  function loadSources(username, entityId) {
+    if (!sourceRequests.has(username)) {
+      const request = getHass().callWS({ type: "mass_queue/get_user_info", entity_id: entityId, username }).then((info) => info.provider_filter ?? []);
+      request.catch(() => sourceRequests.delete(username));
+      sourceRequests.set(username, request);
+    }
+    return sourceRequests.get(username);
+  }
+  async function askAsUser(username, entryId, command, data) {
+    const { result } = await callServiceWithResponse("mass_queue", "send_command", {
+      config_entry_id: entryId,
+      command,
+      data: { ...data, user: username }
+    });
+    return result;
+  }
+  function imageOf(item) {
+    const thumbnail = item?.metadata?.images?.find(({ type }) => type === "thumb");
+    return thumbnail?.remotely_accessible ? thumbnail.path : null;
+  }
+
+  // src/lib/tab-bar.js
+  function setPageFlag(browser, name, isOn) {
+    browser.toggleAttribute(name, isOn);
+    browser.cardsElement?.toggleAttribute(name, isOn);
+  }
+  function getTabBar(browser, id, tabs, onSelect) {
+    let bar = browser.shadowRoot.querySelector(`#${id}`);
+    if (!bar) {
+      bar = createElement("div", { id, role: "tablist" });
+      browser.shadowRoot.append(bar);
+    }
+    const key = tabs.map(({ value }) => value).join();
+    if (bar.dataset.key !== key) {
+      bar.dataset.key = key;
+      bar.replaceChildren(
+        ...tabs.map(
+          (tab) => createTab(tab, () => {
+            onSelect(tab.value);
+            browser.scrollCardsToTop();
+            refresh(browser);
+          })
+        )
+      );
+    }
+    return bar;
+  }
+  function createTab({ value, label, icon }, onSelect) {
+    const tab = createElement(
+      "button",
+      { type: "button", role: "tab", ariaLabel: label },
+      createElement("ha-svg-icon", { path: icon }),
+      createElement("span", { textContent: label })
+    );
+    tab.dataset.value = value;
+    let isPressed = false;
+    tab.addEventListener("pointerdown", () => isPressed = true);
+    tab.addEventListener("click", (event) => {
+      const isKeyboard = event.detail === 0;
+      if (isPressed || isKeyboard) onSelect();
+      isPressed = false;
+    });
+    return tab;
+  }
+  function selectTab(bar, value) {
+    let changed;
+    for (const tab of bar.children) {
+      const isSelected = String(tab.dataset.value === value);
+      if (tab.ariaSelected === isSelected) continue;
+      tab.ariaSelected = isSelected;
+      if (isSelected === "true") changed = tab;
+    }
+    return changed;
+  }
+
+  // src/features/playlist-sources.js
+  var TAG = "mpc-media-browser";
+  var LIMIT = 1e3;
+  var ALL = "all";
+  var ALL_TAB = {
+    value: ALL,
+    label: "Alle",
+    icon: "M15,6H3V8H15V6M15,10H3V12H15V10M3,16H11V14H3V16M17,6V14.18C16.69,14.07 16.35,14 16,14A3,3 0 0,0 13,17A3,3 0 0,0 16,20A3,3 0 0,0 19,17V8H22V6H17Z"
+  };
+  var SOURCES = [
+    {
+      value: "apple_music",
+      label: "Apple Music",
+      icon: "M18.71,19.5C17.88,20.74 17,21.95 15.66,21.97C14.32,22 13.89,21.18 12.37,21.18C10.84,21.18 10.37,21.95 9.1,22C7.79,22.05 6.8,20.68 5.96,19.47C4.25,17 2.94,12.45 4.7,9.39C5.57,7.87 7.13,6.91 8.82,6.88C10.1,6.86 11.32,7.75 12.11,7.75C12.89,7.75 14.37,6.68 15.92,6.84C16.57,6.87 18.39,7.1 19.56,8.82C19.47,8.88 17.39,10.1 17.41,12.63C17.44,15.65 20.06,16.66 20.09,16.67C20.06,16.74 19.67,18.11 18.71,19.5M13,3.5C13.73,2.67 14.94,2.04 15.94,2C16.07,3.17 15.6,4.35 14.9,5.19C14.21,6.04 13.07,6.7 11.95,6.61C11.8,5.46 12.36,4.26 13,3.5Z"
+    },
+    {
+      value: "spotify",
+      label: "Spotify",
+      icon: "M17.9,10.9C14.7,9 9.35,8.8 6.3,9.75C5.8,9.9 5.3,9.6 5.15,9.15C5,8.65 5.3,8.15 5.75,8C9.3,6.95 15.15,7.15 18.85,9.35C19.3,9.6 19.45,10.2 19.2,10.65C18.95,11 18.35,11.15 17.9,10.9M17.8,13.7C17.55,14.05 17.1,14.2 16.75,13.95C14.05,12.3 9.95,11.8 6.8,12.8C6.4,12.9 5.95,12.7 5.85,12.3C5.75,11.9 5.95,11.45 6.35,11.35C10,10.25 14.5,10.8 17.6,12.7C17.9,12.85 18.05,13.35 17.8,13.7M16.6,16.45C16.4,16.75 16.05,16.85 15.75,16.65C13.4,15.2 10.45,14.9 6.95,15.7C6.6,15.8 6.3,15.55 6.2,15.25C6.1,14.9 6.35,14.6 6.65,14.5C10.45,13.65 13.75,14 16.35,15.6C16.7,15.75 16.75,16.15 16.6,16.45M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"
+    },
+    {
+      value: "builtin",
+      label: "Music Assistant",
+      icon: "M4,6H2V20A2,2 0 0,0 4,22H18V20H4M18,7H15V12.5A2.5,2.5 0 0,1 12.5,15A2.5,2.5 0 0,1 10,12.5A2.5,2.5 0 0,1 12.5,10C13.07,10 13.58,10.19 14,10.5V5H18M20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16V4A2,2 0 0,0 20,2Z"
+    }
+  ];
+  var known = /* @__PURE__ */ new WeakMap();
+  var selection = /* @__PURE__ */ new WeakMap();
+  function installPlaylistSources() {
+    whenDefined(TAG, (prototype) => {
+      const { setActiveCards } = prototype;
+      prototype.setActiveCards = function() {
+        if (this.activeSubSection === "main") selection.delete(this);
+        setActiveCards.call(this);
+        if (selection.has(this) && isPlaylistPage(this)) showSelected(this);
+      };
+    });
+    afterUpdate(TAG, "playlist sources", updateTabs);
+  }
+  function ofSelectedSource(browser, list) {
+    const source = isPlaylistPage(browser) && selection.get(browser);
+    if (!source) return list;
+    const sources = known.get(browser.browserController)?.sources;
+    return list.filter((item) => sources?.get(idOf(item))?.includes(source));
+  }
+  var isPlaylistPage = ({ activeSection, activeSubSection }) => activeSubSection === "playlist" && ["favorites", "recents"].includes(activeSection);
+  var allPlaylists = (browser) => browser.cards?.[browser.activeSection]?.playlist ?? [];
+  var idOf = ({ data }) => data.media_content_id;
+  function showSelected(browser) {
+    browser.activeCards = ofSelectedSource(browser, allPlaylists(browser));
+  }
+  function updateTabs(browser) {
+    const isPage = isPlaylistPage(browser);
+    const list = isPage ? allPlaylists(browser) : [];
+    if (isPage) loadSourcesOf(browser, list);
+    const sources = known.get(browser.browserController)?.sources;
+    const present2 = new Set(list.flatMap((item) => sources?.get(idOf(item)) ?? []));
+    const tabs = SOURCES.filter(({ value }) => present2.has(value));
+    const isVisible2 = tabs.length > 1;
+    setPageFlag(browser, "data-sources", isVisible2);
+    if (!isVisible2) return;
+    const bar = getTabBar(browser, "playlist-sources", [ALL_TAB, ...tabs], (value) => {
+      if (value === ALL) selection.delete(browser);
+      else selection.set(browser, value);
+      showSelected(browser);
+    });
+    selectTab(bar, selection.get(browser) ?? ALL);
+  }
+  async function loadSourcesOf(browser, list) {
+    const library = browser.browserController;
+    const current = known.get(library);
+    if (!library || !list.length || current?.list === list) return;
+    if (current?.sources && list.every((item) => current.sources.has(idOf(item)))) return;
+    const sources = current?.sources;
+    known.set(library, { sources, list });
+    try {
+      const { entries } = await getHass().callWS({
+        type: "mass_queue/get_info",
+        entity_id: library.activeEntityId
+      });
+      const playlists = await askAsUser(
+        massUserOf(library.config),
+        entries.mass_queue,
+        "music/playlists/library_items",
+        { limit: LIMIT }
+      );
+      known.set(library, { sources: new Map(playlists.map(toEntry)), list });
+      refresh(browser);
+    } catch (error) {
+      warn("playlist sources", error);
+    }
+  }
+  var toEntry = ({ uri, provider_mappings: mappings }) => [
+    uri,
+    mappings.map(({ provider_domain: domain }) => domain)
+  ];
+
   // src/features/library-paging.js
-  var TAG = "mpc-browser-cards";
+  var TAG2 = "mpc-browser-cards";
   var PAGE_SIZE = 50;
   var SCREENS_AHEAD = 2;
   var LOADERS = { favorites: "getFavoriteSection", recents: "getRecentSection" };
   var progress = /* @__PURE__ */ new WeakMap();
   var loading = /* @__PURE__ */ new WeakSet();
   function installLibraryPaging() {
-    onRenderRoot(TAG, (cards, root) => {
+    onRenderRoot(TAG2, (cards, root) => {
       root.addEventListener("scroll", () => loadIfNeeded(cards), { capture: true, passive: true });
     });
-    afterUpdate(TAG, "library paging", loadIfNeeded);
+    afterUpdate(TAG2, "library paging", loadIfNeeded);
   }
   async function loadIfNeeded(cards) {
     const browser = hostOf(cards);
@@ -843,13 +1023,13 @@
     cards.toggleAttribute("data-loading-more", true);
     try {
       const page = await loadPage(library, section, type, offset);
-      const known = new Set(list.map(idOf));
-      const grown = [...list, ...page.filter((item) => !known.has(idOf(item)))];
+      const known2 = new Set(list.map(idOf2));
+      const grown = [...list, ...page.filter((item) => !known2.has(idOf2(item)))];
       progress.set(grown, { offset: offset + PAGE_SIZE, isComplete: page.length < PAGE_SIZE });
       if (library.items[section][type] !== list) return;
       library.items[section][type] = grown;
       if (browser.activeSection === section && browser.activeSubSection === type) {
-        browser.activeCards = grown;
+        browser.activeCards = ofSelectedSource(browser, grown);
       }
     } catch (error) {
       progress.set(list, { offset, isComplete: true });
@@ -857,6 +1037,7 @@
     } finally {
       loading.delete(cards);
       cards.toggleAttribute("data-loading-more", false);
+      refresh(cards);
     }
   }
   function isNearEnd(cards) {
@@ -877,10 +1058,10 @@
     const { favorites_only: favoritesOnly } = library.browserConfig[section][`${type}s`];
     return pageLoader[LOADERS[section]]({ limit: PAGE_SIZE, items: [] }, type, favoritesOnly);
   }
-  var idOf = ({ data }) => data.media_content_id;
+  var idOf2 = ({ data }) => data.media_content_id;
 
   // src/features/library-tabs.js
-  var TAG2 = "mpc-media-browser";
+  var TAG3 = "mpc-media-browser";
   var SECTIONS = [
     { value: "favorites", label: "Favoriten", icon: "HEART" },
     { value: "recents", label: "Zuletzt", icon: "RECENTS" },
@@ -903,8 +1084,8 @@
   };
   var LIBRARY_ICON = "M20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16V4A2,2 0 0,0 20,2M18,7H15V12.5A2.5,2.5 0 0,1 12.5,15A2.5,2.5 0 0,1 10,12.5A2.5,2.5 0 0,1 12.5,10C13.07,10 13.58,10.19 14,10.5V5H18M4,6H2V20A2,2 0 0,0 4,22H18V20H4";
   function installLibraryTabs() {
-    whenDefined(TAG2, useSubpageNameAsTitle);
-    afterUpdate(TAG2, "library tabs", (browser) => {
+    whenDefined(TAG3, useSubpageNameAsTitle);
+    afterUpdate(TAG3, "library tabs", (browser) => {
       updateSectionTabs(browser);
       updateSearchTabs(browser);
       updateSearchField(browser);
@@ -959,58 +1140,6 @@
       const left = selected.offsetLeft - (bar.clientWidth - selected.offsetWidth) / 2;
       bar.scrollTo({ left, behavior: "smooth" });
     }
-  }
-  function setPageFlag(browser, name, isOn) {
-    browser.toggleAttribute(name, isOn);
-    browser.cardsElement?.toggleAttribute(name, isOn);
-  }
-  function getTabBar(browser, id, tabs, onSelect) {
-    let bar = browser.shadowRoot.querySelector(`#${id}`);
-    if (!bar) {
-      bar = createElement("div", { id, role: "tablist" });
-      browser.shadowRoot.append(bar);
-    }
-    const key = tabs.map(({ value }) => value).join();
-    if (bar.dataset.key !== key) {
-      bar.dataset.key = key;
-      bar.replaceChildren(
-        ...tabs.map(
-          (tab) => createTab(tab, () => {
-            onSelect(tab.value);
-            browser.scrollCardsToTop();
-            refresh(browser);
-          })
-        )
-      );
-    }
-    return bar;
-  }
-  function createTab({ value, label, icon }, onSelect) {
-    const tab = createElement(
-      "button",
-      { type: "button", role: "tab", ariaLabel: label },
-      createElement("ha-svg-icon", { path: icon }),
-      createElement("span", { textContent: label })
-    );
-    tab.dataset.value = value;
-    let isPressed = false;
-    tab.addEventListener("pointerdown", () => isPressed = true);
-    tab.addEventListener("click", (event) => {
-      const isKeyboard = event.detail === 0;
-      if (isPressed || isKeyboard) onSelect();
-      isPressed = false;
-    });
-    return tab;
-  }
-  function selectTab(bar, value) {
-    let changed;
-    for (const tab of bar.children) {
-      const isSelected = String(tab.dataset.value === value);
-      if (tab.ariaSelected === isSelected) continue;
-      tab.ariaSelected = isSelected;
-      if (isSelected === "true") changed = tab;
-    }
-    return changed;
   }
   var watchedButtons = /* @__PURE__ */ new WeakSet();
   function updateSearchField(browser) {
@@ -1138,9 +1267,9 @@
     const { actions } = queue2;
     const { getQueue } = actions;
     const markCurrent = createCurrentMarker();
-    let known;
+    let known2;
     const reload = () => {
-      known = void 0;
+      known2 = void 0;
       return queue2.getQueue();
     };
     actions.getQueue = async function(options) {
@@ -1149,17 +1278,17 @@
       if (!listed?.length) return listed;
       const { active_queue: queueId, shuffle } = getState(entityId)?.attributes ?? {};
       const key = JSON.stringify([queueId, shuffle, listed.map((item) => item.queue_item_id)]);
-      if (known?.key !== key) {
-        const shuffled = known?.queueId === queueId && known.shuffle !== shuffle;
+      if (known2?.key !== key) {
+        const shuffled = known2?.queueId === queueId && known2.shuffle !== shuffle;
         const items2 = await loadItems(entityId, queueId, options?.offset).catch((error) => {
           warn("queue order", error);
           return listed;
         });
-        known = { key, queueId, shuffle, items: items2 };
+        known2 = { key, queueId, shuffle, items: items2 };
         if (shuffled) setTimeout(reload, SMART_SHUFFLE_DELAY);
       }
       const listedById = new Map(listed.map((item) => [item.queue_item_id, item]));
-      const items = known.items.map((item) => ({
+      const items = known2.items.map((item) => ({
         ...listedById.get(item.queue_item_id) ?? item
       }));
       await markCurrent(entityId, items).catch((error) => warn("current track", error));
@@ -1173,7 +1302,7 @@
       };
     }
     void onQueueEvent(card, ({ queue_id: queueId, current_item: current, next_item: next }) => {
-      if (queueId === known?.queueId && !isFollowedBy(known.items, current, next)) void reload();
+      if (queueId === known2?.queueId && !isFollowedBy(known2.items, current, next)) void reload();
     });
     void reload();
   }
@@ -1258,7 +1387,7 @@
   }
 
   // src/features/search.js
-  var TAG3 = "mpc-media-browser";
+  var TAG4 = "mpc-media-browser";
   var FEATURE2 = "search";
   var MIN_LENGTH = 3;
   var LIBRARY_DELAY = 300;
@@ -1268,13 +1397,13 @@
   var searches = /* @__PURE__ */ new WeakMap();
   var notes = /* @__PURE__ */ new WeakMap();
   function installSearch() {
-    whenDefined(TAG3, (prototype) => {
+    whenDefined(TAG4, (prototype) => {
       prototype.searchMedia = function() {
         return search(this, { online: true });
       };
     });
     const prepared = /* @__PURE__ */ new WeakSet();
-    afterUpdate(TAG3, FEATURE2, (browser) => {
+    afterUpdate(TAG4, FEATURE2, (browser) => {
       if (!prepared.has(browser)) {
         prepared.add(browser);
         searchLibraryWhileTyping(browser);
@@ -1355,13 +1484,13 @@
   }
   function mergeMatches(libraryMatches, onlineMatches, mediaType) {
     const nameOf2 = (card) => `${card.title}|${card.data.media_artist}`.toLowerCase();
-    const idOf2 = (card) => card.data.media_content_id;
-    const knownIds = new Set(libraryMatches.map(idOf2));
+    const idOf3 = (card) => card.data.media_content_id;
+    const knownIds = new Set(libraryMatches.map(idOf3));
     const knownNames = new Set(
       TYPES_COMPARED_BY_NAME.includes(mediaType) ? libraryMatches.map(nameOf2) : []
     );
     const additional = onlineMatches.filter(
-      (card) => !knownIds.has(idOf2(card)) && !knownNames.has(nameOf2(card))
+      (card) => !knownIds.has(idOf3(card)) && !knownNames.has(nameOf2(card))
     );
     return [...libraryMatches, ...additional];
   }
@@ -1701,35 +1830,6 @@
       if (playing >= 0 && !artwork._touchActive) carousel.activeSlide = playing;
       return initializeSlides.apply(carousel, args);
     };
-  }
-
-  // src/lib/mass-user.js
-  var sourceRequests = /* @__PURE__ */ new Map();
-  function massUserOf(config) {
-    const user = config?.user;
-    if (!Array.isArray(user)) return user || void 0;
-    const hassUserId = getHass().user.id;
-    return user.find((entry) => entry.hass_user_id === hassUserId)?.mass_username;
-  }
-  function loadSources(username, entityId) {
-    if (!sourceRequests.has(username)) {
-      const request = getHass().callWS({ type: "mass_queue/get_user_info", entity_id: entityId, username }).then((info) => info.provider_filter ?? []);
-      request.catch(() => sourceRequests.delete(username));
-      sourceRequests.set(username, request);
-    }
-    return sourceRequests.get(username);
-  }
-  async function askAsUser(username, entryId, command, data) {
-    const { result } = await callServiceWithResponse("mass_queue", "send_command", {
-      config_entry_id: entryId,
-      command,
-      data: { ...data, user: username }
-    });
-    return result;
-  }
-  function imageOf(item) {
-    const thumbnail = item?.metadata?.images?.find(({ type }) => type === "thumb");
-    return thumbnail?.remotely_accessible ? thumbnail.path : null;
   }
 
   // src/features/stations.js
@@ -2123,7 +2223,7 @@
   }
 
   // src/styles/browser-cards.css
-  var browser_cards_default = "mpc-browser-media-card {\n  aspect-ratio: auto !important;\n  max-height: none !important;\n}\n.icons {\n  box-sizing: border-box !important;\n  align-items: start !important;\n  justify-content: space-between !important;\n  gap: 16px 0 !important;\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) + 5px) !important;\n  margin-top: 0 !important;\n  padding: 8px 0 16px !important;\n}\n:host([data-search]) .icons {\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) - 43px) !important;\n}\n\n/* Note below the list */\n:host([data-loading-more]) .icons::after {\n  content: 'Weitere werden geladen …';\n}\n:host([data-searching]:not([loading])) .icons::after {\n  content: 'Weitere Treffer werden gesucht …';\n}\n:host([data-empty]) .icons::after {\n  content: 'Keine Treffer gefunden';\n}\n:host(:is([data-loading-more], [data-searching]:not([loading]), [data-empty])) .icons::after {\n  flex: 0 0 100%;\n  grid-column: 1 / -1;\n  padding: 12px 0;\n  font-size: 14px;\n  text-align: center;\n  color: var(--secondary-text-color);\n}\n";
+  var browser_cards_default = "mpc-browser-media-card {\n  aspect-ratio: auto !important;\n  max-height: none !important;\n}\n.icons {\n  box-sizing: border-box !important;\n  align-items: start !important;\n  justify-content: space-between !important;\n  gap: 16px 0 !important;\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) + 5px) !important;\n  margin-top: 0 !important;\n  padding: 8px 0 16px !important;\n}\n:host(:is([data-search], [data-sources])) .icons {\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) - 43px) !important;\n}\n\n/* Note below the list */\n:host([data-loading-more]) .icons::after {\n  content: 'Weitere werden geladen …';\n}\n:host([data-searching]:not([loading])) .icons::after {\n  content: 'Weitere Treffer werden gesucht …';\n}\n:host([data-empty]) .icons::after {\n  content: 'Keine Treffer gefunden';\n}\n:host(:is([data-loading-more], [data-searching]:not([loading]), [data-empty])) .icons::after {\n  flex: 0 0 100%;\n  grid-column: 1 / -1;\n  padding: 12px 0;\n  font-size: 14px;\n  text-align: center;\n  color: var(--secondary-text-color);\n}\n";
 
   // src/styles/browser-media-card.css
   var browser_media_card_default = "/* Square cover with the name below it instead of on top */\n:host {\n  --browser-card-border-radius: 0px !important;\n}\n#container,\n.media-card,\n.thumbnail,\n#thumbnail-div,\n.thumbnail-section,\n#title-div,\nwa-skeleton {\n  border-radius: 0 !important;\n}\n#container {\n  aspect-ratio: auto !important;\n  margin: 0 !important;\n  background: transparent !important;\n  /* Stops the pulsing: !important wins over the card's animation. */\n  transform: none !important;\n}\nwa-card.media-card {\n  --wa-panel-border-radius: 0px !important;\n  height: auto !important;\n  background: transparent !important;\n  box-shadow: none !important;\n}\n#media,\n#thumbnail-div {\n  display: block !important;\n  width: 100% !important;\n  height: auto !important;\n  aspect-ratio: 1 !important;\n}\n#thumbnail-div,\n.thumbnail-section {\n  background: var(--card-background-color) !important;\n}\n#skeleton {\n  height: auto !important;\n  aspect-ratio: 1 !important;\n}\n\n#title-div {\n  position: static !important;\n}\n#title-div.expressive {\n  box-sizing: border-box !important;\n  padding: 8px 0 0 !important;\n  overflow: hidden !important;\n  font: 500 15px/20px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  letter-spacing: -0.2px !important;\n  text-align: left !important;\n  text-overflow: ellipsis !important;\n  text-transform: none !important;\n  white-space: nowrap !important;\n  color: var(--primary-text-color) !important;\n  background: transparent !important;\n}\n#subtitle-div.expressive {\n  padding: 0 !important;\n  overflow: hidden !important;\n  font: 400 13px/18px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  text-overflow: ellipsis !important;\n  color: var(--secondary-text-color) !important;\n}\n\n/* Play button: dark circle with a plain icon */\n#enqueue-button-div {\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n}\n#enqueue-button-div.expressive {\n  right: 6px !important;\n  bottom: 34px !important;\n}\n#enqueue-button-div.with-subtitle.expressive {\n  bottom: 52px !important;\n}\n#enqueue-button-div::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  width: 22px;\n  height: 22px;\n  margin: auto;\n  background: var(--primary-text-color);\n  -webkit-mask: var(--icon-play) center / contain no-repeat;\n  mask: var(--icon-play) center / contain no-repeat;\n  pointer-events: none;\n}\nmpc-menu-button {\n  --menu-button-background-color: var(--card-background-color) !important;\n}\nmpc-menu-button::part(menu-button) {\n  --mdc-icon-size: 40px !important;\n  --button-button-height: 40px !important;\n  --button-button-width: 40px !important;\n}\nmpc-menu-button::part(menu-svg) {\n  --mdc-icon-size: 40px !important;\n  opacity: 0 !important;\n}\n";
@@ -2239,7 +2339,7 @@ wa-tab-panel:not([name='music-player']) ~ #navbar {
   var collection_view_default = "/* Page of an album, artist, playlist or podcast: small cover, title and play button in one row */\n:host {\n  --view-header-height: 120px !important;\n  --view-header-min-height: 120px !important;\n  --header-expanded-menu-icon-size: 48px !important;\n  --header-collapsed-menu-icon-size: 48px !important;\n  --header-expanded-menu-control-size: 48px !important;\n  --header-collapsed-menu-control-size: 48px !important;\n}\n#container,\n#header,\n#virtualizer,\n#browser-view {\n  background: transparent !important;\n}\n#header {\n  box-sizing: border-box !important;\n  align-items: center !important;\n  gap: 14px !important;\n  padding: 0 6px 0 12px !important;\n}\n#collection-image {\n  position: static !important;\n  flex: none !important;\n  width: 96px !important;\n  height: 96px !important;\n  margin: 0 !important;\n}\n#img-header {\n  border-radius: 0 !important;\n  object-fit: cover !important;\n}\n\n#overview {\n  flex: 1 1 0 !important;\n  justify-items: start !important;\n  width: auto !important;\n  min-width: 0 !important;\n  height: auto !important;\n  margin: 0 58px 0 0 !important;\n  padding: 0 !important;\n  text-align: left !important;\n  container-type: inline-size;\n}\n#title {\n  font: 700 20px/26px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  letter-spacing: -0.4px !important;\n  text-align: left !important;\n  text-transform: none !important;\n  color: var(--primary-text-color) !important;\n}\n#title-text {\n  max-width: 100cqw;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n#collection-info {\n  font-size: 13px !important;\n  text-align: left !important;\n}\n#tracks-length,\n#playlist-duration,\n#playlist-owner,\n#collection-artists,\n#collection-year,\n#collection-description {\n  margin: 0 !important;\n  padding: 0 !important;\n  font: 400 13px/18px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  text-align: left !important;\n  text-transform: none !important;\n  color: var(--secondary-text-color) !important;\n}\n#collection-description {\n  display: -webkit-box !important;\n  overflow: hidden !important;\n  -webkit-box-orient: vertical !important;\n  -webkit-line-clamp: 2 !important;\n}\n\n/* Play button: dark circle with a plain icon */\n#enqueue {\n  position: absolute !important;\n  top: 36px !important;\n  right: 6px !important;\n  bottom: auto !important;\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n}\n#enqueue::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  width: 26px;\n  height: 26px;\n  margin: auto;\n  background: var(--primary-text-color);\n  -webkit-mask: var(--icon-play) center / contain no-repeat;\n  mask: var(--icon-play) center / contain no-repeat;\n  pointer-events: none;\n}\nmpc-menu-button {\n  --menu-button-background-color: var(--card-background-color) !important;\n}\nmpc-menu-button::part(menu-svg) {\n  opacity: 0 !important;\n}\n\n/* The tracks end above the navigation. */\n#container,\n#tracks-container {\n  height: calc(var(--popup-height) - 120px) !important;\n}\n#tracks {\n  height: calc(var(--popup-height) - 240px) !important;\n  padding-bottom: 0 !important;\n}\n#tracks-padding {\n  height: 0 !important;\n}\n\n/* Artists: where the tracks come from, see artist-tracks.js */\n:host([data-popular]) #tracks-length::before {\n  content: 'Beliebt · ';\n}\n:host([data-searching]) #tracks-length {\n  font-size: 0 !important;\n}\n:host([data-searching]) #tracks-length::after {\n  content: 'Titel werden gesucht …';\n  font-size: 13px;\n}\n:host([data-empty]) :is(.loading-indicator, #tracks-length) {\n  display: none !important;\n}\n:host([data-empty]) #tracks::before {\n  content: 'Keine Titel gefunden';\n  display: block;\n  padding: 32px 16px;\n  font: 400 15px/20px var(--ha-font-family-body);\n  text-align: center;\n  color: var(--secondary-text-color);\n}\n";
 
   // src/styles/media-browser.css
-  var media_browser_default = "/* Back, tabs and search share one row at the top of the sheet. */\nmpc-section-header {\n  display: block;\n  height: 60px;\n}\n.mass-browser.expressive {\n  height: calc(100% - 60px) !important;\n  background: transparent !important;\n  border-radius: 0 !important;\n}\n:host([data-search]) mpc-section-header {\n  height: 108px;\n}\n:host([data-search]) .mass-browser.expressive {\n  height: calc(100% - 108px) !important;\n}\n\n/* The tabs replace the card's menus and the title of the start page. */\n#filter-menu,\n#search-media-type-menu,\n:host([data-tabs]) :is(#back-button, #title) {\n  display: none !important;\n}\n#title {\n  display: inline-block;\n  box-sizing: border-box;\n  max-width: calc(100% - 104px);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  text-transform: none !important;\n  white-space: nowrap;\n  vertical-align: top;\n}\n\n#button-back,\n#button-search {\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n  --button-button-height: 40px !important;\n  --button-button-width: 40px !important;\n  --used-button-height: 40px !important;\n  --used-button-width: 40px !important;\n  --button-border-radius: 50% !important;\n  --used-button-background-color: var(--card-background-color) !important;\n  display: block !important;\n  width: 40px !important;\n  height: 40px !important;\n}\n.button.min::part(button) {\n  --button-button-height: 40px !important;\n  --button-button-width: 40px !important;\n}\n:is(#button-back, #button-search) ha-svg-icon {\n  --icon-primary-color: var(--primary-text-color) !important;\n  --mdc-icon-size: 20px !important;\n  width: 20px !important;\n  height: 20px !important;\n  color: var(--primary-text-color) !important;\n  fill: var(--primary-text-color) !important;\n}\n\n#search::part(end) {\n  width: calc(100% - 52px) !important;\n}\n#search-input {\n  display: block;\n  width: 100% !important;\n}\n#search-input sl-input::part(base) {\n  height: 40px !important;\n  min-height: 40px !important;\n  font-family: var(--ha-font-family-body) !important;\n  background: var(--card-background-color) !important;\n  border: none !important;\n  border-radius: 20px !important;\n  box-shadow: none !important;\n}\n#search-input sl-input:focus-within::part(base) {\n  box-shadow: inset 0 0 0 1.5px var(--primary-color) !important;\n}\n/* iOS zooms into fields with a font below 16 px. */\n#search-input sl-input::part(input) {\n  height: 40px !important;\n  font: 400 16px/20px var(--ha-font-family-body) !important;\n  color: var(--primary-text-color) !important;\n  background: transparent !important;\n}\n#search-input sl-input::part(suffix) {\n  margin: 0 4px 0 0 !important;\n  padding: 0 !important;\n}\n\n/* Button in the search field: own library only */\n#search-options {\n  align-items: center;\n  height: 32px !important;\n}\n#search-favorite-button {\n  display: block !important;\n  width: 32px !important;\n  height: 32px !important;\n  background: var(--primary-background-color);\n  border-radius: 50%;\n}\n#search-favorite-button[data-on] {\n  background: var(--primary-color);\n}\n#search-favorite-button::part(button) {\n  --button-button-width: 32px !important;\n  --button-button-height: 32px !important;\n  width: 32px !important;\n  height: 32px !important;\n}\n.search-library-button.expressive .svg.menu.expressive {\n  --mdc-icon-size: 18px !important;\n  width: 18px !important;\n  height: 18px !important;\n  color: var(--primary-text-color) !important;\n  fill: currentColor !important;\n}\n#search-favorite-button[data-on] .svg.menu.expressive {\n  color: #fff !important;\n}\n";
+  var media_browser_default = "/* Back, tabs and search share one row at the top of the sheet. */\nmpc-section-header {\n  display: block;\n  height: 60px;\n}\n.mass-browser.expressive {\n  height: calc(100% - 60px) !important;\n  background: transparent !important;\n  border-radius: 0 !important;\n}\n:host(:is([data-search], [data-sources])) mpc-section-header {\n  height: 108px;\n}\n:host(:is([data-search], [data-sources])) .mass-browser.expressive {\n  height: calc(100% - 108px) !important;\n}\n\n/* The tabs replace the card's menus and the title of the start page. */\n#filter-menu,\n#search-media-type-menu,\n:host([data-tabs]) :is(#back-button, #title) {\n  display: none !important;\n}\n#title {\n  display: inline-block;\n  box-sizing: border-box;\n  max-width: calc(100% - 104px);\n  overflow: hidden;\n  text-overflow: ellipsis;\n  text-transform: none !important;\n  white-space: nowrap;\n  vertical-align: top;\n}\n\n#button-back,\n#button-search {\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n  --button-button-height: 40px !important;\n  --button-button-width: 40px !important;\n  --used-button-height: 40px !important;\n  --used-button-width: 40px !important;\n  --button-border-radius: 50% !important;\n  --used-button-background-color: var(--card-background-color) !important;\n  display: block !important;\n  width: 40px !important;\n  height: 40px !important;\n}\n.button.min::part(button) {\n  --button-button-height: 40px !important;\n  --button-button-width: 40px !important;\n}\n:is(#button-back, #button-search) ha-svg-icon {\n  --icon-primary-color: var(--primary-text-color) !important;\n  --mdc-icon-size: 20px !important;\n  width: 20px !important;\n  height: 20px !important;\n  color: var(--primary-text-color) !important;\n  fill: var(--primary-text-color) !important;\n}\n\n#search::part(end) {\n  width: calc(100% - 52px) !important;\n}\n#search-input {\n  display: block;\n  width: 100% !important;\n}\n#search-input sl-input::part(base) {\n  height: 40px !important;\n  min-height: 40px !important;\n  font-family: var(--ha-font-family-body) !important;\n  background: var(--card-background-color) !important;\n  border: none !important;\n  border-radius: 20px !important;\n  box-shadow: none !important;\n}\n#search-input sl-input:focus-within::part(base) {\n  box-shadow: inset 0 0 0 1.5px var(--primary-color) !important;\n}\n/* iOS zooms into fields with a font below 16 px. */\n#search-input sl-input::part(input) {\n  height: 40px !important;\n  font: 400 16px/20px var(--ha-font-family-body) !important;\n  color: var(--primary-text-color) !important;\n  background: transparent !important;\n}\n#search-input sl-input::part(suffix) {\n  margin: 0 4px 0 0 !important;\n  padding: 0 !important;\n}\n\n/* Button in the search field: own library only */\n#search-options {\n  align-items: center;\n  height: 32px !important;\n}\n#search-favorite-button {\n  display: block !important;\n  width: 32px !important;\n  height: 32px !important;\n  background: var(--primary-background-color);\n  border-radius: 50%;\n}\n#search-favorite-button[data-on] {\n  background: var(--primary-color);\n}\n#search-favorite-button::part(button) {\n  --button-button-width: 32px !important;\n  --button-button-height: 32px !important;\n  width: 32px !important;\n  height: 32px !important;\n}\n.search-library-button.expressive .svg.menu.expressive {\n  --mdc-icon-size: 18px !important;\n  width: 18px !important;\n  height: 18px !important;\n  color: var(--primary-text-color) !important;\n  fill: currentColor !important;\n}\n#search-favorite-button[data-on] .svg.menu.expressive {\n  color: #fff !important;\n}\n";
 
   // src/styles/menu-button.css
   var menu_button_default = "/* Menus look like the other surfaces, their buttons are plain icons. */\n#menu-select-menu.expressive::part(menu) {\n  border: none !important;\n  box-shadow: 0 12px 32px rgb(0 0 0 / 35%) !important;\n}\n:host(\n    :is(\n      [data-host='mpc-player-selector'],\n      [data-host='mpc-grouped-player-menu'],\n      [data-host='mpc-collection-track-row']\n    )\n  )\n  mpc-button[slot='trigger'] {\n  --used-button-background-color: transparent !important;\n  --menu-button-background-color: transparent !important;\n  --md-sys-color-outline: transparent !important;\n  --md-sys-color-outline-variant: transparent !important;\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n  --button-elevation: none !important;\n}\n:host(:is([data-host='mpc-player-selector'], [data-host='mpc-grouped-player-menu']))\n  mpc-button[slot='trigger']\n  ha-svg-icon {\n  --icon-primary-color: var(--primary-text-color) !important;\n  color: var(--primary-text-color) !important;\n  fill: var(--primary-text-color) !important;\n}\n:host([data-host='mpc-collection-track-row']) mpc-button[slot='trigger'] ha-svg-icon {\n  --icon-primary-color: var(--secondary-text-color) !important;\n  color: var(--secondary-text-color) !important;\n  fill: var(--secondary-text-color) !important;\n}\n";
@@ -2542,10 +2642,10 @@ mpc-section-header {
   var shared_row_default = "/* Rows for tracks and speakers: tiles with a square cover */\nha-list-item-button.button.expressive {\n  --ha-list-item-border-radius: 16px !important;\n  --mass-player-card-default-border-radius: 16px !important;\n  border-radius: 16px !important;\n}\n.thumbnail {\n  width: 44px !important;\n  height: 44px !important;\n  margin: 0 3px 0 0 !important;\n}\n.divider::before {\n  background: transparent !important;\n}\n\n.title,\n.artist,\n.expressive {\n  font-stretch: 100% !important;\n  text-transform: none !important;\n}\n.title {\n  font-family: var(--ha-font-family-body) !important;\n}\n.title.expressive {\n  font-size: 15px !important;\n  letter-spacing: -0.2px !important;\n}\n.title.track.expressive {\n  line-height: 20px !important;\n}\n.title.artist.expressive {\n  font-size: 13px !important;\n  font-weight: 400 !important;\n  line-height: 18px !important;\n  letter-spacing: 0 !important;\n  color: var(--secondary-text-color) !important;\n}\n\n/* The card adds a shadow on hover, which stays after a tap on a touchscreen. */\n.action-button.expressive {\n  --button-button-height: 40px !important;\n  --used-button-height: 40px !important;\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n}\n";
 
   // src/styles/shared-sheet.css
-  var shared_sheet_default = "/* Queue, library and speakers: a dark sheet across the full width that slides over the player.\n   Only transform and opacity change, so that the movement stays smooth. */\n:host {\n  --sheet-offset: translate3d(0, calc(var(--popup-height) + 12px), 0);\n  display: block !important;\n  position: relative !important;\n  isolation: isolate !important;\n  height: var(--popup-height) !important;\n}\n:host::before {\n  content: '';\n  position: absolute;\n  inset: 0 -18px -10px;\n  z-index: -1;\n  background: var(--primary-background-color);\n  border-radius: 24px 24px 0 0;\n  pointer-events: none;\n}\n:host([data-wide])::before {\n  border-radius: 24px 0 0;\n}\n\n/* The list ends above the navigation. */\n.list.expressive {\n  box-sizing: border-box !important;\n  height: calc(100% - 68px) !important;\n  margin-top: 8px !important;\n  padding: 0 !important;\n  background: transparent !important;\n  border-radius: 0 !important;\n}\n\n:host([data-sheet='preparing']) {\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n:host([data-sheet='closing']) {\n  pointer-events: none !important;\n}\n:host(:is([data-sheet='below'], [data-sheet='closing']))::before,\n:host(:is([data-sheet='below'], [data-sheet='closing']))\n  :is(.list, .mass-browser, #library-tabs, #search-types) {\n  transform: var(--sheet-offset);\n  will-change: transform;\n}\n:host([data-sheet='open'])::before,\n:host([data-sheet='open']) :is(.list, .mass-browser, #library-tabs, #search-types) {\n  transform: translate3d(0, 0, 0);\n  transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);\n  will-change: transform;\n}\n:host([data-sheet='closing'])::before,\n:host([data-sheet='closing']) :is(.list, .mass-browser, #library-tabs, #search-types) {\n  transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);\n}\n\n:host(:is([data-sheet='below'], [data-sheet='closing'])) mpc-section-header {\n  opacity: 0;\n}\n:host([data-sheet='closing']) mpc-section-header {\n  transition: opacity 0.14s linear;\n}\n:host([data-sheet='open']) mpc-section-header {\n  transition: opacity 0.2s linear 0.12s;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  :host([data-sheet])::before,\n  :host([data-sheet]) :is(.list, .mass-browser, #library-tabs, #search-types) {\n    transition: none !important;\n  }\n}\n";
+  var shared_sheet_default = "/* Queue, library and speakers: a dark sheet across the full width that slides over the player.\n   Only transform and opacity change, so that the movement stays smooth. */\n:host {\n  --sheet-offset: translate3d(0, calc(var(--popup-height) + 12px), 0);\n  display: block !important;\n  position: relative !important;\n  isolation: isolate !important;\n  height: var(--popup-height) !important;\n}\n:host::before {\n  content: '';\n  position: absolute;\n  inset: 0 -18px -10px;\n  z-index: -1;\n  background: var(--primary-background-color);\n  border-radius: 24px 24px 0 0;\n  pointer-events: none;\n}\n:host([data-wide])::before {\n  border-radius: 24px 0 0;\n}\n\n/* The list ends above the navigation. */\n.list.expressive {\n  box-sizing: border-box !important;\n  height: calc(100% - 68px) !important;\n  margin-top: 8px !important;\n  padding: 0 !important;\n  background: transparent !important;\n  border-radius: 0 !important;\n}\n\n:host([data-sheet='preparing']) {\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n:host([data-sheet='closing']) {\n  pointer-events: none !important;\n}\n:host(:is([data-sheet='below'], [data-sheet='closing']))::before,\n:host(:is([data-sheet='below'], [data-sheet='closing']))\n  :is(.list, .mass-browser, [role='tablist']) {\n  transform: var(--sheet-offset);\n  will-change: transform;\n}\n:host([data-sheet='open'])::before,\n:host([data-sheet='open']) :is(.list, .mass-browser, [role='tablist']) {\n  transform: translate3d(0, 0, 0);\n  transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);\n  will-change: transform;\n}\n:host([data-sheet='closing'])::before,\n:host([data-sheet='closing']) :is(.list, .mass-browser, [role='tablist']) {\n  transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);\n}\n\n:host(:is([data-sheet='below'], [data-sheet='closing'])) mpc-section-header {\n  opacity: 0;\n}\n:host([data-sheet='closing']) mpc-section-header {\n  transition: opacity 0.14s linear;\n}\n:host([data-sheet='open']) mpc-section-header {\n  transition: opacity 0.2s linear 0.12s;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  :host([data-sheet])::before,\n  :host([data-sheet]) :is(.list, .mass-browser, [role='tablist']) {\n    transition: none !important;\n  }\n}\n";
 
   // src/styles/shared-tabs.css
-  var shared_tabs_default = "/* Tab bars of the library, see library-tabs.js. Only the selected tab shows its name. */\n#library-tabs,\n#search-types {\n  display: none;\n  position: absolute;\n}\n:host([data-tabs]) #library-tabs,\n:host([data-search]) #search-types {\n  display: flex;\n}\n#library-tabs {\n  top: 12px;\n  right: 48px;\n  left: 0;\n  z-index: 3;\n  gap: 8px;\n}\n#search-types {\n  top: 60px;\n  right: -18px;\n  left: -18px;\n  z-index: 1;\n  gap: 6px;\n  padding: 0 18px;\n  overflow-x: auto;\n  overscroll-behavior-x: contain;\n  scrollbar-width: none;\n}\n#search-types::-webkit-scrollbar {\n  display: none;\n}\n\n[role='tab'] {\n  all: unset;\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  box-sizing: border-box;\n  height: 40px;\n  padding: 0 18px;\n  font: 400 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 20px;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n[role='tab'][aria-selected='true'] {\n  padding: 0 20px;\n  color: #fff;\n  background: var(--primary-color);\n}\n[role='tab']:not([aria-selected='true']) span {\n  display: none;\n}\n[role='tab']:focus-visible {\n  outline: 2px solid var(--primary-color);\n  outline-offset: -2px;\n}\n[role='tab'] ha-svg-icon {\n  --mdc-icon-size: 20px;\n  width: 20px;\n  height: 20px;\n}\n/* Seven types have to fit next to each other. */\n#search-types [role='tab'] {\n  gap: 7px;\n  min-width: 43px;\n  padding: 0 10px;\n}\n#search-types [role='tab'][aria-selected='true'] {\n  padding: 0 15px;\n}\n";
+  var shared_tabs_default = "/* Tab bars of the library, see library-tabs.js. Only the selected tab shows its name. */\n[role='tablist'] {\n  display: none;\n  position: absolute;\n}\n:host([data-tabs]) #library-tabs,\n:host([data-search]) #search-types,\n:host([data-sources]) #playlist-sources {\n  display: flex;\n}\n#library-tabs {\n  top: 12px;\n  right: 48px;\n  left: 0;\n  z-index: 3;\n  gap: 8px;\n}\n:is(#search-types, #playlist-sources) {\n  top: 60px;\n  right: -18px;\n  left: -18px;\n  z-index: 1;\n  gap: 6px;\n  padding: 0 18px;\n  overflow-x: auto;\n  overscroll-behavior-x: contain;\n  scrollbar-width: none;\n}\n:is(#search-types, #playlist-sources)::-webkit-scrollbar {\n  display: none;\n}\n\n[role='tab'] {\n  all: unset;\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  box-sizing: border-box;\n  height: 40px;\n  padding: 0 18px;\n  font: 400 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 20px;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n[role='tab'][aria-selected='true'] {\n  padding: 0 20px;\n  color: #fff;\n  background: var(--primary-color);\n}\n[role='tab']:not([aria-selected='true']) span {\n  display: none;\n}\n[role='tab']:focus-visible {\n  outline: 2px solid var(--primary-color);\n  outline-offset: -2px;\n}\n[role='tab'] ha-svg-icon {\n  --mdc-icon-size: 20px;\n  width: 20px;\n  height: 20px;\n}\n/* Seven types have to fit next to each other. */\n:is(#search-types, #playlist-sources) [role='tab'] {\n  gap: 7px;\n  min-width: 43px;\n  padding: 0 10px;\n}\n:is(#search-types, #playlist-sources) [role='tab'][aria-selected='true'] {\n  padding: 0 15px;\n}\n";
 
   // src/styles/volume-row.css
   var volume_row_default = "#volume {\n  box-sizing: border-box !important;\n  height: 54px !important;\n  margin: 0 !important;\n  /* Room for the favorite button on the right */\n  padding: 0 58px 0 8px !important;\n  background: var(--card-background-color) !important;\n  border-radius: var(--ha-card-border-radius) !important;\n  box-shadow: var(--ha-card-box-shadow) !important;\n}\n#button-mute {\n  order: -1 !important;\n  margin: 0 6px 0 0 !important;\n}\n.svg.plain {\n  width: 24px !important;\n  height: 24px !important;\n}\n#ticks {\n  display: none !important;\n}\n#div-slider,\n#div-slider #volume-slider {\n  --control-slider-thickness: 28px !important;\n  --control-slider-border-radius: 14px !important;\n  height: 28px !important;\n  border-radius: 14px !important;\n  box-shadow: none !important;\n}\n";
@@ -2618,6 +2718,7 @@ mpc-section-header {
     installLibraryLoading();
     installLibraryPaging();
     installLibraryTabs();
+    installPlaylistSources();
     installSearch();
     installStations();
     installArtistTracks();

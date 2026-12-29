@@ -1,6 +1,7 @@
 import { hostOf } from '../lib/dom.js';
 import { warn } from '../lib/log.js';
-import { afterUpdate, onRenderRoot } from '../lib/patch.js';
+import { afterUpdate, onRenderRoot, refresh } from '../lib/patch.js';
+import { ofSelectedSource } from './playlist-sources.js';
 
 const TAG = 'mpc-browser-cards';
 const PAGE_SIZE = 50;
@@ -50,7 +51,7 @@ async function loadIfNeeded(cards) {
     if (library.items[section][type] !== list) return;
     library.items[section][type] = grown;
     if (browser.activeSection === section && browser.activeSubSection === type) {
-      browser.activeCards = grown;
+      browser.activeCards = ofSelectedSource(browser, grown);
     }
   } catch (error) {
     progress.set(list, { offset, isComplete: true });
@@ -58,6 +59,8 @@ async function loadIfNeeded(cards) {
   } finally {
     loading.delete(cards);
     cards.toggleAttribute('data-loading-more', false);
+    // The next part may be needed right away.
+    refresh(cards);
   }
 }
 

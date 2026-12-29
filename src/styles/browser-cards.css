@@ -11,7 +11,7 @@ mpc-browser-media-card {
   margin-top: 0 !important;
   padding: 8px 0 16px !important;
 }
-:host([data-search]) .icons {
+:host(:is([data-search], [data-sources])) .icons {
   max-height: calc(var(--mass-player-card-height) - var(--navbar-height) - 43px) !important;
 }
 

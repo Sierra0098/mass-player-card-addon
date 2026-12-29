@@ -8,10 +8,10 @@ mpc-section-header {
   background: transparent !important;
   border-radius: 0 !important;
 }
-:host([data-search]) mpc-section-header {
+:host(:is([data-search], [data-sources])) mpc-section-header {
   height: 108px;
 }
-:host([data-search]) .mass-browser.expressive {
+:host(:is([data-search], [data-sources])) .mass-browser.expressive {
   height: calc(100% - 108px) !important;
 }
 
