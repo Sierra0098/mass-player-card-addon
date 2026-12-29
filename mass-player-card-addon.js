@@ -1102,6 +1102,37 @@
     favorite: media?.favorite ?? false
   });
 
+  // src/features/queue-scroll.js
+  var RETURN_DELAY = 3e4;
+  var lists = /* @__PURE__ */ new WeakSet();
+  function installQueueScroll() {
+    afterUpdate("mpc-queue-card", "queue scroll", (queueCard) => {
+      const list = queueCard.shadowRoot.querySelector("lit-virtualizer");
+      if (!list || lists.has(list)) return;
+      lists.add(list);
+      keepPosition(list, () => queueCard.queue?.find((track) => track.playing)?.queue_item_id);
+    });
+  }
+  function keepPosition(list, getPlayingId) {
+    let playingId = getPlayingId();
+    let scrolledAt;
+    const onScroll = () => scrolledAt = Date.now();
+    for (const type of ["wheel", "touchmove"]) {
+      list.addEventListener(type, onScroll, { passive: true });
+    }
+    const prototype = Object.getPrototypeOf(list);
+    Object.defineProperty(list, "layout", {
+      configurable: true,
+      get: () => scrolledAt === void 0 ? Reflect.get(prototype, "layout", list) : {},
+      set(layout) {
+        const trackChanged = playingId !== getPlayingId();
+        playingId = getPlayingId();
+        if (trackChanged && Date.now() - scrolledAt > RETURN_DELAY) scrolledAt = void 0;
+        Reflect.set(prototype, "layout", layout, list);
+      }
+    });
+  }
+
   // src/features/search.js
   var TAG2 = "mpc-media-browser";
   var FEATURE2 = "search";
@@ -1418,14 +1449,14 @@
     }
   }
   function findLists(root) {
-    const lists = [];
+    const lists2 = [];
     for (const element of root?.querySelectorAll("*") ?? []) {
-      if (element.localName === "lit-virtualizer") lists.push(element);
+      if (element.localName === "lit-virtualizer") lists2.push(element);
       else if (/^mpc-(?!.*(row|card)$)/.test(element.localName)) {
-        lists.push(...findLists(element.shadowRoot));
+        lists2.push(...findLists(element.shadowRoot));
       }
     }
-    return lists;
+    return lists2;
   }
   function keepRowsWhileMoving(list, view) {
     const virtualizer = Object.getOwnPropertySymbols(list).map((symbol) => list[symbol]).find((value) => typeof value?._updateView === "function");
@@ -2273,6 +2304,7 @@ mpc-section-header {
     installActiveSpeaker();
     installQueue();
     installQueueOrder();
+    installQueueScroll();
     installSheetNavigation();
     installLibraryLoading();
     installLibraryTabs();
