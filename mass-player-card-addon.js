@@ -814,8 +814,73 @@
   }
   var providersOf = (library) => (library.massUserInfo?.provider_filter ?? []).join();
 
+  // src/features/library-paging.js
+  var TAG = "mpc-browser-cards";
+  var PAGE_SIZE = 50;
+  var SCREENS_AHEAD = 2;
+  var LOADERS = { favorites: "getFavoriteSection", recents: "getRecentSection" };
+  var progress = /* @__PURE__ */ new WeakMap();
+  var loading = /* @__PURE__ */ new WeakSet();
+  function installLibraryPaging() {
+    onRenderRoot(TAG, (cards, root) => {
+      root.addEventListener("scroll", () => loadIfNeeded(cards), { capture: true, passive: true });
+    });
+    afterUpdate(TAG, "library paging", loadIfNeeded);
+  }
+  async function loadIfNeeded(cards) {
+    const browser = hostOf(cards);
+    const library = browser?.browserController;
+    const { activeSection: section, activeSubSection: type } = browser ?? {};
+    const limit = browser?.config?.[section]?.[`${type}s`]?.limit;
+    const list = library?.items?.[section]?.[type];
+    if (!LOADERS[section] || !limit || !list || loading.has(cards) || !isNearEnd(cards)) return;
+    const { offset, isComplete } = progress.get(list) ?? {
+      offset: limit,
+      isComplete: list.length < limit
+    };
+    if (isComplete) return;
+    loading.add(cards);
+    cards.toggleAttribute("data-loading-more", true);
+    try {
+      const page = await loadPage(library, section, type, offset);
+      const known = new Set(list.map(idOf));
+      const grown = [...list, ...page.filter((item) => !known.has(idOf(item)))];
+      progress.set(grown, { offset: offset + PAGE_SIZE, isComplete: page.length < PAGE_SIZE });
+      if (library.items[section][type] !== list) return;
+      library.items[section][type] = grown;
+      if (browser.activeSection === section && browser.activeSubSection === type) {
+        browser.activeCards = grown;
+      }
+    } catch (error) {
+      progress.set(list, { offset, isComplete: true });
+      warn("library paging", error);
+    } finally {
+      loading.delete(cards);
+      cards.toggleAttribute("data-loading-more", false);
+    }
+  }
+  function isNearEnd(cards) {
+    const {
+      scrollTop = 0,
+      clientHeight = 0,
+      scrollHeight = 0
+    } = cards.shadowRoot.querySelector(".icons") ?? {};
+    return clientHeight > 0 && scrollHeight - scrollTop - clientHeight < SCREENS_AHEAD * clientHeight;
+  }
+  function loadPage(library, section, type, offset) {
+    const { hass } = library.actions;
+    const callWS = (message) => hass.callWS(
+      message.service === "get_library" ? { ...message, service_data: { ...message.service_data, offset } } : message
+    );
+    const actions = Object.create(library.actions, { hass: { value: { ...hass, callWS } } });
+    const pageLoader = Object.create(library, { actions: { value: actions } });
+    const { favorites_only: favoritesOnly } = library.browserConfig[section][`${type}s`];
+    return pageLoader[LOADERS[section]]({ limit: PAGE_SIZE, items: [] }, type, favoritesOnly);
+  }
+  var idOf = ({ data }) => data.media_content_id;
+
   // src/features/library-tabs.js
-  var TAG = "mpc-media-browser";
+  var TAG2 = "mpc-media-browser";
   var SECTIONS = [
     { value: "favorites", label: "Favoriten", icon: "HEART" },
     { value: "recents", label: "Zuletzt", icon: "RECENTS" },
@@ -838,8 +903,8 @@
   };
   var LIBRARY_ICON = "M20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16V4A2,2 0 0,0 20,2M18,7H15V12.5A2.5,2.5 0 0,1 12.5,15A2.5,2.5 0 0,1 10,12.5A2.5,2.5 0 0,1 12.5,10C13.07,10 13.58,10.19 14,10.5V5H18M4,6H2V20A2,2 0 0,0 4,22H18V20H4";
   function installLibraryTabs() {
-    whenDefined(TAG, useSubpageNameAsTitle);
-    afterUpdate(TAG, "library tabs", (browser) => {
+    whenDefined(TAG2, useSubpageNameAsTitle);
+    afterUpdate(TAG2, "library tabs", (browser) => {
       updateSectionTabs(browser);
       updateSearchTabs(browser);
       updateSearchField(browser);
@@ -1193,7 +1258,7 @@
   }
 
   // src/features/search.js
-  var TAG2 = "mpc-media-browser";
+  var TAG3 = "mpc-media-browser";
   var FEATURE2 = "search";
   var MIN_LENGTH = 3;
   var LIBRARY_DELAY = 300;
@@ -1203,13 +1268,13 @@
   var searches = /* @__PURE__ */ new WeakMap();
   var notes = /* @__PURE__ */ new WeakMap();
   function installSearch() {
-    whenDefined(TAG2, (prototype) => {
+    whenDefined(TAG3, (prototype) => {
       prototype.searchMedia = function() {
         return search(this, { online: true });
       };
     });
     const prepared = /* @__PURE__ */ new WeakSet();
-    afterUpdate(TAG2, FEATURE2, (browser) => {
+    afterUpdate(TAG3, FEATURE2, (browser) => {
       if (!prepared.has(browser)) {
         prepared.add(browser);
         searchLibraryWhileTyping(browser);
@@ -1290,13 +1355,13 @@
   }
   function mergeMatches(libraryMatches, onlineMatches, mediaType) {
     const nameOf2 = (card) => `${card.title}|${card.data.media_artist}`.toLowerCase();
-    const idOf = (card) => card.data.media_content_id;
-    const knownIds = new Set(libraryMatches.map(idOf));
+    const idOf2 = (card) => card.data.media_content_id;
+    const knownIds = new Set(libraryMatches.map(idOf2));
     const knownNames = new Set(
       TYPES_COMPARED_BY_NAME.includes(mediaType) ? libraryMatches.map(nameOf2) : []
     );
     const additional = onlineMatches.filter(
-      (card) => !knownIds.has(idOf(card)) && !knownNames.has(nameOf2(card))
+      (card) => !knownIds.has(idOf2(card)) && !knownNames.has(nameOf2(card))
     );
     return [...libraryMatches, ...additional];
   }
@@ -1755,13 +1820,13 @@
   var FEATURE3 = "recommendations";
   var storageKey = (username) => `mass-player-card-addon-recommendations-${username}`;
   async function getRecommendations(username, entityId, card) {
-    const loading = loadRecommendations(username, entityId).then((rows) => {
+    const loading2 = loadRecommendations(username, entityId).then((rows) => {
       store(username, rows);
       return rows;
     });
     const stored = readStored(username);
-    if (!stored) return loading;
-    loading.then((rows) => replaceRecommendations(card._controller.Browser, rows)).catch((error) => warn(FEATURE3, error));
+    if (!stored) return loading2;
+    loading2.then((rows) => replaceRecommendations(card._controller.Browser, rows)).catch((error) => warn(FEATURE3, error));
     return stored;
   }
   function readStored(username) {
@@ -2058,7 +2123,7 @@
   }
 
   // src/styles/browser-cards.css
-  var browser_cards_default = "mpc-browser-media-card {\n  aspect-ratio: auto !important;\n  max-height: none !important;\n}\n.icons {\n  box-sizing: border-box !important;\n  align-items: start !important;\n  justify-content: space-between !important;\n  gap: 16px 0 !important;\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) + 5px) !important;\n  margin-top: 0 !important;\n  padding: 8px 0 16px !important;\n}\n:host([data-search]) .icons {\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) - 43px) !important;\n}\n\n/* Note below the search results */\n:host([data-searching]:not([loading])) .icons::after {\n  content: 'Weitere Treffer werden gesucht …';\n}\n:host([data-empty]) .icons::after {\n  content: 'Keine Treffer gefunden';\n}\n:host(:is([data-searching]:not([loading]), [data-empty])) .icons::after {\n  flex: 0 0 100%;\n  grid-column: 1 / -1;\n  padding: 12px 0;\n  font-size: 14px;\n  text-align: center;\n  color: var(--secondary-text-color);\n}\n";
+  var browser_cards_default = "mpc-browser-media-card {\n  aspect-ratio: auto !important;\n  max-height: none !important;\n}\n.icons {\n  box-sizing: border-box !important;\n  align-items: start !important;\n  justify-content: space-between !important;\n  gap: 16px 0 !important;\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) + 5px) !important;\n  margin-top: 0 !important;\n  padding: 8px 0 16px !important;\n}\n:host([data-search]) .icons {\n  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) - 43px) !important;\n}\n\n/* Note below the list */\n:host([data-loading-more]) .icons::after {\n  content: 'Weitere werden geladen …';\n}\n:host([data-searching]:not([loading])) .icons::after {\n  content: 'Weitere Treffer werden gesucht …';\n}\n:host([data-empty]) .icons::after {\n  content: 'Keine Treffer gefunden';\n}\n:host(:is([data-loading-more], [data-searching]:not([loading]), [data-empty])) .icons::after {\n  flex: 0 0 100%;\n  grid-column: 1 / -1;\n  padding: 12px 0;\n  font-size: 14px;\n  text-align: center;\n  color: var(--secondary-text-color);\n}\n";
 
   // src/styles/browser-media-card.css
   var browser_media_card_default = "/* Square cover with the name below it instead of on top */\n:host {\n  --browser-card-border-radius: 0px !important;\n}\n#container,\n.media-card,\n.thumbnail,\n#thumbnail-div,\n.thumbnail-section,\n#title-div,\nwa-skeleton {\n  border-radius: 0 !important;\n}\n#container {\n  aspect-ratio: auto !important;\n  margin: 0 !important;\n  background: transparent !important;\n  /* Stops the pulsing: !important wins over the card's animation. */\n  transform: none !important;\n}\nwa-card.media-card {\n  --wa-panel-border-radius: 0px !important;\n  height: auto !important;\n  background: transparent !important;\n  box-shadow: none !important;\n}\n#media,\n#thumbnail-div {\n  display: block !important;\n  width: 100% !important;\n  height: auto !important;\n  aspect-ratio: 1 !important;\n}\n#thumbnail-div,\n.thumbnail-section {\n  background: var(--card-background-color) !important;\n}\n#skeleton {\n  height: auto !important;\n  aspect-ratio: 1 !important;\n}\n\n#title-div {\n  position: static !important;\n}\n#title-div.expressive {\n  box-sizing: border-box !important;\n  padding: 8px 0 0 !important;\n  overflow: hidden !important;\n  font: 500 15px/20px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  letter-spacing: -0.2px !important;\n  text-align: left !important;\n  text-overflow: ellipsis !important;\n  text-transform: none !important;\n  white-space: nowrap !important;\n  color: var(--primary-text-color) !important;\n  background: transparent !important;\n}\n#subtitle-div.expressive {\n  padding: 0 !important;\n  overflow: hidden !important;\n  font: 400 13px/18px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  text-overflow: ellipsis !important;\n  color: var(--secondary-text-color) !important;\n}\n\n/* Play button: dark circle with a plain icon */\n#enqueue-button-div {\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n}\n#enqueue-button-div.expressive {\n  right: 6px !important;\n  bottom: 34px !important;\n}\n#enqueue-button-div.with-subtitle.expressive {\n  bottom: 52px !important;\n}\n#enqueue-button-div::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  width: 22px;\n  height: 22px;\n  margin: auto;\n  background: var(--primary-text-color);\n  -webkit-mask: var(--icon-play) center / contain no-repeat;\n  mask: var(--icon-play) center / contain no-repeat;\n  pointer-events: none;\n}\nmpc-menu-button {\n  --menu-button-background-color: var(--card-background-color) !important;\n}\nmpc-menu-button::part(menu-button) {\n  --mdc-icon-size: 40px !important;\n  --button-button-height: 40px !important;\n  --button-button-width: 40px !important;\n}\nmpc-menu-button::part(menu-svg) {\n  --mdc-icon-size: 40px !important;\n  opacity: 0 !important;\n}\n";
@@ -2551,6 +2616,7 @@ mpc-section-header {
     installSheetNavigation();
     installUserAccount();
     installLibraryLoading();
+    installLibraryPaging();
     installLibraryTabs();
     installSearch();
     installStations();

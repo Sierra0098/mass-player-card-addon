@@ -15,14 +15,17 @@ mpc-browser-media-card {
   max-height: calc(var(--mass-player-card-height) - var(--navbar-height) - 43px) !important;
 }
 
-/* Note below the search results */
+/* Note below the list */
+:host([data-loading-more]) .icons::after {
+  content: 'Weitere werden geladen …';
+}
 :host([data-searching]:not([loading])) .icons::after {
   content: 'Weitere Treffer werden gesucht …';
 }
 :host([data-empty]) .icons::after {
   content: 'Keine Treffer gefunden';
 }
-:host(:is([data-searching]:not([loading]), [data-empty])) .icons::after {
+:host(:is([data-loading-more], [data-searching]:not([loading]), [data-empty])) .icons::after {
   flex: 0 0 100%;
   grid-column: 1 / -1;
   padding: 12px 0;

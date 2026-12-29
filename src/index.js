@@ -4,6 +4,7 @@ import { installCovers } from './features/covers.js';
 import { installExternalSource } from './features/external-source.js';
 import { installGrouping } from './features/grouping.js';
 import { installLibraryLoading } from './features/library-loading.js';
+import { installLibraryPaging } from './features/library-paging.js';
 import { installLibraryTabs } from './features/library-tabs.js';
 import { installPrerender } from './features/prerender.js';
 import { installQueue } from './features/queue.js';
@@ -45,6 +46,7 @@ if (!addon.version) {
 
   installUserAccount();
   installLibraryLoading();
+  installLibraryPaging();
   installLibraryTabs();
   installSearch();
   installStations();
