@@ -951,7 +951,7 @@
   function updateTabs(browser) {
     const isPage = isPlaylistPage(browser);
     const list = isPage ? allPlaylists(browser) : [];
-    if (isPage) loadSourcesOf(browser, list);
+    loadSourcesOf(browser, isPage ? list : browser.cards?.recents?.playlist ?? []);
     const sources = known.get(browser.browserController)?.sources;
     const present2 = new Set(list.flatMap((item) => sources?.get(idOf(item)) ?? []));
     const tabs = SOURCES.filter(({ value }) => present2.has(value));

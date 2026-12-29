@@ -72,7 +72,8 @@ function showSelected(browser) {
 function updateTabs(browser) {
   const isPage = isPlaylistPage(browser);
   const list = isPage ? allPlaylists(browser) : [];
-  if (isPage) loadSourcesOf(browser, list);
+  // Ask before the page is opened, so that its content does not move when the tabs appear.
+  loadSourcesOf(browser, isPage ? list : (browser.cards?.recents?.playlist ?? []));
 
   const sources = known.get(browser.browserController)?.sources;
   const present = new Set(list.flatMap((item) => sources?.get(idOf(item)) ?? []));
