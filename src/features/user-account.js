@@ -2,7 +2,7 @@ import { addHassFilter, onCard } from '../lib/card.js';
 import { callServiceWithResponse, getHass } from '../lib/home-assistant.js';
 import { warn } from '../lib/log.js';
 import { loadSources, massUserOf } from '../lib/mass-user.js';
-import { reloadLibrary } from './library-loading.js';
+import { restartLibrary } from './library-loading.js';
 
 const PERSONAL_ACTIONS = ['get_library', 'search', 'play_media'];
 
@@ -24,7 +24,7 @@ export function installUserAccount() {
     if (!username || library.hass.massUser === username) return;
     library.hass = hassOfUser(library.hass, username);
     library.actions.hass = library.hass;
-    reloadLibrary(card);
+    restartLibrary(card);
   });
 }
 
@@ -45,7 +45,12 @@ function hassOfUser(hass, username) {
       if (domain === 'mass_queue' && service === 'get_recommendations') {
         return { response: { response: await loadRecommendations(username, data.entity) } };
       }
-      return hass.callWS({ ...message, service_data: asUser(domain, service, data) });
+      const answer = hass.callWS({ ...message, service_data: asUser(domain, service, data) });
+      if (domain !== 'mass_queue' || service !== 'get_playlist_tracks') return answer;
+      // The integration cannot open playlists that only the user may see.
+      return answer.catch(async () => ({
+        response: { tracks: await loadPlaylistTracks(username, data) },
+      }));
     },
   };
 }
@@ -61,15 +66,7 @@ async function loadRecommendations(username, entityId) {
   if (!sources.length) return (await loadShared()).response;
 
   const { entries } = await getHass().callWS({ type: 'mass_queue/get_info', entity_id: entityId });
-  const ask = async (command, data) => {
-    const { result } = await callServiceWithResponse('mass_queue', 'send_command', {
-      config_entry_id: entries.mass_queue,
-      command,
-      data: { ...data, user: username },
-    });
-    return result;
-  };
-
+  const ask = (command, data) => askAsUser(username, entries.mass_queue, command, data);
   const [rows, shared] = await Promise.all([
     ask('music/recommendations'),
     loadShared({ providers: sources }),
@@ -94,15 +91,43 @@ async function loadRecommendations(username, entityId) {
   );
 }
 
+async function loadPlaylistTracks(username, { uri, config_entry_id: entryId }) {
+  const [provider, path] = uri.split('://');
+  const tracks = await askAsUser(username, entryId, 'music/playlists/playlist_tracks', {
+    item_id: path.split('/').pop(),
+    provider_instance_id_or_domain: provider,
+  });
+  return tracks.map((track) => ({
+    media_title: track.name,
+    media_content_id: track.uri,
+    media_artist: (track.artists ?? []).map(({ name }) => name).join(', '),
+    media_album_name: track.album?.name ?? '',
+    media_image: imageOf(track) ?? imageOf(track.album) ?? '',
+    duration: track.duration ?? 0,
+    favorite: !!track.favorite,
+  }));
+}
+
+async function askAsUser(username, entryId, command, data) {
+  const { result } = await callServiceWithResponse('mass_queue', 'send_command', {
+    config_entry_id: entryId,
+    command,
+    data: { ...data, user: username },
+  });
+  return result;
+}
+
 /** Same shape as the items of the integration. */
-function toRecommendedItem({ item_id, name, sort_name, uri, media_type, metadata }) {
-  const thumbnail = metadata?.images?.find(({ type }) => type === 'thumb');
-  return {
-    item_id,
-    name,
-    sort_name,
-    uri,
-    media_type,
-    image: thumbnail?.remotely_accessible ? thumbnail.path : null,
-  };
+const toRecommendedItem = (item) => ({
+  item_id: item.item_id,
+  name: item.name,
+  sort_name: item.sort_name,
+  uri: item.uri,
+  media_type: item.media_type,
+  image: imageOf(item),
+});
+
+function imageOf(item) {
+  const thumbnail = item?.metadata?.images?.find(({ type }) => type === 'thumb');
+  return thumbnail?.remotely_accessible ? thumbnail.path : null;
 }

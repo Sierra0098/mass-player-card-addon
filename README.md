@@ -94,7 +94,7 @@ user:
     mass_username: anna
 ```
 
-Wer welches Konto sieht, legst du in Music Assistant beim Zugriff der jeweiligen Musikquelle fest. Gib jede Quelle auch für den Benutzer „Home Assistant“ frei, sonst laden Empfehlungen langsam und eigene Playlists lassen sich nicht öffnen.
+Wer welches Konto sieht, legst du in Music Assistant beim Zugriff der jeweiligen Musikquelle fest. Die Empfehlungen eines Kontos, das der Benutzer der Integration nicht sieht, brauchen beim ersten Laden einige Sekunden länger.
 
 ## Entwicklung
 

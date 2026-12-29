@@ -741,6 +741,7 @@
   var PUBLISH_DELAY = 100;
   var unpublished = /* @__PURE__ */ new WeakMap();
   var loads = /* @__PURE__ */ new WeakMap();
+  var discarded = /* @__PURE__ */ new WeakSet();
   var isPatched = false;
   var installLibraryLoading = () => onCard("library loading", (card) => {
     const library = card._controller.Browser;
@@ -753,23 +754,33 @@
       loads.set(library, { time: Date.now(), providers: providersOf(library) });
     });
   });
-  function reloadLibrary(card) {
+  function restartLibrary(card) {
     const library = card._controller.Browser;
-    const reload = () => {
+    discarded.add(library);
+    library._items.setValue(emptyItems());
+    const restart = () => {
+      discarded.delete(library);
+      unpublished.delete(library);
       loads.delete(library);
       library.resetAndGenerateSections();
     };
     if (!library._updatingCards) {
-      reload();
+      restart();
       return;
     }
     const onUpdate = ({ detail }) => {
       if (detail.section !== "all") return;
       card.removeEventListener("cards-updated", onUpdate);
-      setTimeout(reload, 0);
+      setTimeout(restart, 0);
     };
     card.addEventListener("cards-updated", onUpdate);
   }
+  var emptyItems = () => ({
+    favorites: { main: [] },
+    recents: { main: [] },
+    recommendations: { main: [] },
+    search: []
+  });
   function patchLibrary(prototype) {
     const { resetAndGenerateSections } = prototype;
     prototype.resetAndGenerateSections = function() {
@@ -788,6 +799,7 @@
     });
   }
   function publish(library) {
+    if (discarded.has(library) || !unpublished.has(library)) return;
     const isReloading = library._updatingCards && library._items.value?.recents?.main.length > 0;
     if (isReloading) {
       setTimeout(() => publish(library), PUBLISH_DELAY);
@@ -1718,7 +1730,7 @@
       if (!username || library.hass.massUser === username) return;
       library.hass = hassOfUser(library.hass, username);
       library.actions.hass = library.hass;
-      reloadLibrary(card);
+      restartLibrary(card);
     });
   }
   function hassOfUser(hass, username) {
@@ -1733,7 +1745,11 @@
         if (domain === "mass_queue" && service === "get_recommendations") {
           return { response: { response: await loadRecommendations(username, data.entity) } };
         }
-        return hass.callWS({ ...message, service_data: asUser(domain, service, data) });
+        const answer = hass.callWS({ ...message, service_data: asUser(domain, service, data) });
+        if (domain !== "mass_queue" || service !== "get_playlist_tracks") return answer;
+        return answer.catch(async () => ({
+          response: { tracks: await loadPlaylistTracks(username, data) }
+        }));
       }
     };
   }
@@ -1742,14 +1758,7 @@
     const loadShared = (filter) => callServiceWithResponse("mass_queue", "get_recommendations", { entity: entityId, ...filter });
     if (!sources.length) return (await loadShared()).response;
     const { entries } = await getHass().callWS({ type: "mass_queue/get_info", entity_id: entityId });
-    const ask = async (command, data) => {
-      const { result } = await callServiceWithResponse("mass_queue", "send_command", {
-        config_entry_id: entries.mass_queue,
-        command,
-        data: { ...data, user: username }
-      });
-      return result;
-    };
+    const ask = (command, data) => askAsUser(username, entries.mass_queue, command, data);
     const [rows, shared] = await Promise.all([
       ask("music/recommendations"),
       loadShared({ providers: sources })
@@ -1771,16 +1780,41 @@
       })
     );
   }
-  function toRecommendedItem({ item_id, name, sort_name, uri, media_type, metadata }) {
-    const thumbnail = metadata?.images?.find(({ type }) => type === "thumb");
-    return {
-      item_id,
-      name,
-      sort_name,
-      uri,
-      media_type,
-      image: thumbnail?.remotely_accessible ? thumbnail.path : null
-    };
+  async function loadPlaylistTracks(username, { uri, config_entry_id: entryId }) {
+    const [provider, path] = uri.split("://");
+    const tracks = await askAsUser(username, entryId, "music/playlists/playlist_tracks", {
+      item_id: path.split("/").pop(),
+      provider_instance_id_or_domain: provider
+    });
+    return tracks.map((track) => ({
+      media_title: track.name,
+      media_content_id: track.uri,
+      media_artist: (track.artists ?? []).map(({ name }) => name).join(", "),
+      media_album_name: track.album?.name ?? "",
+      media_image: imageOf(track) ?? imageOf(track.album) ?? "",
+      duration: track.duration ?? 0,
+      favorite: !!track.favorite
+    }));
+  }
+  async function askAsUser(username, entryId, command, data) {
+    const { result } = await callServiceWithResponse("mass_queue", "send_command", {
+      config_entry_id: entryId,
+      command,
+      data: { ...data, user: username }
+    });
+    return result;
+  }
+  var toRecommendedItem = (item) => ({
+    item_id: item.item_id,
+    name: item.name,
+    sort_name: item.sort_name,
+    uri: item.uri,
+    media_type: item.media_type,
+    image: imageOf(item)
+  });
+  function imageOf(item) {
+    const thumbnail = item?.metadata?.images?.find(({ type }) => type === "thumb");
+    return thumbnail?.remotely_accessible ? thumbnail.path : null;
   }
 
   // src/features/volume.js

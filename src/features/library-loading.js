@@ -7,6 +7,9 @@ const PUBLISH_DELAY = 100;
 const unpublished = new WeakMap();
 const loads = new WeakMap();
 
+/** Controllers whose running load belongs to another user. */
+const discarded = new WeakSet();
+
 let isPatched = false;
 
 /**
@@ -28,25 +31,37 @@ export const installLibraryLoading = () =>
     });
   });
 
-/** Loads the library again, after the load that may be running. */
-export function reloadLibrary(card) {
+/** Starts over with an empty library. What a running load still brings is thrown away. */
+export function restartLibrary(card) {
   const library = card._controller.Browser;
-  const reload = () => {
+  discarded.add(library);
+  library._items.setValue(emptyItems());
+
+  const restart = () => {
+    discarded.delete(library);
+    unpublished.delete(library);
     loads.delete(library);
     library.resetAndGenerateSections();
   };
   if (!library._updatingCards) {
-    reload();
+    restart();
     return;
   }
   const onUpdate = ({ detail }) => {
     if (detail.section !== 'all') return;
     card.removeEventListener('cards-updated', onUpdate);
     // The card only accepts the next load once this event is over.
-    setTimeout(reload, 0);
+    setTimeout(restart, 0);
   };
   card.addEventListener('cards-updated', onUpdate);
 }
+
+const emptyItems = () => ({
+  favorites: { main: [] },
+  recents: { main: [] },
+  recommendations: { main: [] },
+  search: [],
+});
 
 function patchLibrary(prototype) {
   const { resetAndGenerateSections } = prototype;
@@ -68,6 +83,7 @@ function patchLibrary(prototype) {
 }
 
 function publish(library) {
+  if (discarded.has(library) || !unpublished.has(library)) return;
   const isReloading = library._updatingCards && library._items.value?.recents?.main.length > 0;
   if (isReloading) {
     setTimeout(() => publish(library), PUBLISH_DELAY);
