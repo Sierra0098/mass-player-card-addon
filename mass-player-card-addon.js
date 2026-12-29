@@ -205,9 +205,9 @@
     tabs._saveTabToMemory(tabs._selectedTabIndex);
   }
   function forgetTabWhenClosed() {
-    const storageKey = localStorage.getItem(OPEN_TAB_KEY);
-    if (!storageKey || location.hash === POPUP_HASH) return;
-    localStorage.removeItem(storageKey);
+    const storageKey2 = localStorage.getItem(OPEN_TAB_KEY);
+    if (!storageKey2 || location.hash === POPUP_HASH) return;
+    localStorage.removeItem(storageKey2);
     localStorage.removeItem(OPEN_TAB_KEY);
   }
 
@@ -1632,6 +1632,18 @@
     }
     return sourceRequests.get(username);
   }
+  async function askAsUser(username, entryId, command, data) {
+    const { result } = await callServiceWithResponse("mass_queue", "send_command", {
+      config_entry_id: entryId,
+      command,
+      data: { ...data, user: username }
+    });
+    return result;
+  }
+  function imageOf(item) {
+    const thumbnail = item?.metadata?.images?.find(({ type }) => type === "thumb");
+    return thumbnail?.remotely_accessible ? thumbnail.path : null;
+  }
 
   // src/features/stations.js
   var SECTION_NAME = "Sender";
@@ -1717,40 +1729,42 @@
     card._controller.ActivePlayer.getActiveArtwork = () => void 0;
   });
 
-  // src/features/user-account.js
-  var PERSONAL_ACTIONS = ["get_library", "search", "play_media"];
-  function installUserAccount() {
-    addHassFilter((hass, { config }) => {
-      const username = massUserOf(config);
-      return username ? hassOfUser(hass, username) : hass;
+  // src/features/recommendations.js
+  var FEATURE3 = "recommendations";
+  var storageKey = (username) => `mass-player-card-addon-recommendations-${username}`;
+  async function getRecommendations(username, entityId, card) {
+    const loading = loadRecommendations(username, entityId).then((rows) => {
+      store(username, rows);
+      return rows;
     });
-    onCard("user account", (card) => {
-      const username = massUserOf(card.config);
-      const library = card._controller.Browser;
-      if (!username || library.hass.massUser === username) return;
-      library.hass = hassOfUser(library.hass, username);
-      library.actions.hass = library.hass;
-      restartLibrary(card);
-    });
+    const stored = readStored(username);
+    if (!stored) return loading;
+    loading.then((rows) => replaceRecommendations(card._controller.Browser, rows)).catch((error) => warn(FEATURE3, error));
+    return stored;
   }
-  function hassOfUser(hass, username) {
-    const asUser = (domain, service, data) => domain === "music_assistant" && PERSONAL_ACTIONS.includes(service) ? { ...data, username } : data;
-    return {
-      ...hass,
-      massUser: username,
-      callService: (domain, service, data, ...rest) => hass.callService(domain, service, asUser(domain, service, data), ...rest),
-      callWS: async (message) => {
-        if (message.type !== "call_service") return hass.callWS(message);
-        const { domain, service, service_data: data } = message;
-        if (domain === "mass_queue" && service === "get_recommendations") {
-          return { response: { response: await loadRecommendations(username, data.entity) } };
-        }
-        const answer = hass.callWS({ ...message, service_data: asUser(domain, service, data) });
-        if (domain !== "mass_queue" || service !== "get_playlist_tracks") return answer;
-        return answer.catch(async () => ({
-          response: { tracks: await loadPlaylistTracks(username, data) }
-        }));
-      }
+  function readStored(username) {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey(username)));
+    } catch {
+      return void 0;
+    }
+  }
+  function store(username, rows) {
+    if (!rows.some(({ items }) => items.length)) return;
+    try {
+      localStorage.setItem(storageKey(username), JSON.stringify(rows));
+    } catch {
+    }
+  }
+  async function replaceRecommendations(library, rows) {
+    const copy = Object.create(library, {
+      items: { value: { recommendations: { main: [] } }, writable: true }
+    });
+    await Promise.all(rows.map((row) => library.generateRecommendationSection.call(copy, row)));
+    const { items } = library;
+    library.items = {
+      ...items,
+      recommendations: { ...items.recommendations, ...copy.items.recommendations }
     };
   }
   async function loadRecommendations(username, entityId) {
@@ -1780,6 +1794,52 @@
       })
     );
   }
+  var toRecommendedItem = (item) => ({
+    item_id: item.item_id,
+    name: item.name,
+    sort_name: item.sort_name,
+    uri: item.uri,
+    media_type: item.media_type,
+    image: imageOf(item)
+  });
+
+  // src/features/user-account.js
+  var PERSONAL_ACTIONS = ["get_library", "search", "play_media"];
+  function installUserAccount() {
+    addHassFilter((hass, card) => {
+      const username = massUserOf(card.config);
+      return username ? hassOfUser(hass, username, card) : hass;
+    });
+    onCard("user account", (card) => {
+      const username = massUserOf(card.config);
+      const library = card._controller.Browser;
+      if (!username || library.hass.massUser === username) return;
+      library.hass = hassOfUser(library.hass, username, card);
+      library.actions.hass = library.hass;
+      restartLibrary(card);
+    });
+  }
+  function hassOfUser(hass, username, card) {
+    const asUser = (domain, service, data) => domain === "music_assistant" && PERSONAL_ACTIONS.includes(service) ? { ...data, username } : data;
+    return {
+      ...hass,
+      massUser: username,
+      callService: (domain, service, data, ...rest) => hass.callService(domain, service, asUser(domain, service, data), ...rest),
+      callWS: async (message) => {
+        if (message.type !== "call_service") return hass.callWS(message);
+        const { domain, service, service_data: data } = message;
+        if (domain === "mass_queue" && service === "get_recommendations") {
+          const rows = await getRecommendations(username, data.entity, card);
+          return { response: { response: rows } };
+        }
+        const answer = hass.callWS({ ...message, service_data: asUser(domain, service, data) });
+        if (domain !== "mass_queue" || service !== "get_playlist_tracks") return answer;
+        return answer.catch(async () => ({
+          response: { tracks: await loadPlaylistTracks(username, data) }
+        }));
+      }
+    };
+  }
   async function loadPlaylistTracks(username, { uri, config_entry_id: entryId }) {
     const [provider, path] = uri.split("://");
     const tracks = await askAsUser(username, entryId, "music/playlists/playlist_tracks", {
@@ -1796,36 +1856,16 @@
       favorite: !!track.favorite
     }));
   }
-  async function askAsUser(username, entryId, command, data) {
-    const { result } = await callServiceWithResponse("mass_queue", "send_command", {
-      config_entry_id: entryId,
-      command,
-      data: { ...data, user: username }
-    });
-    return result;
-  }
-  var toRecommendedItem = (item) => ({
-    item_id: item.item_id,
-    name: item.name,
-    sort_name: item.sort_name,
-    uri: item.uri,
-    media_type: item.media_type,
-    image: imageOf(item)
-  });
-  function imageOf(item) {
-    const thumbnail = item?.metadata?.images?.find(({ type }) => type === "thumb");
-    return thumbnail?.remotely_accessible ? thumbnail.path : null;
-  }
 
   // src/features/volume.js
-  var FEATURE3 = "volume";
+  var FEATURE4 = "volume";
   var REPORT_TIMEOUT = 4e3;
   function installVolume() {
     customElements.whenDefined("ha-control-slider").then(() => {
-      afterUpdate("mpc-player-row", FEATURE3, updateSpeakerVolume);
-      afterUpdate("mpc-players-card", FEATURE3, updateGroupVolume);
+      afterUpdate("mpc-player-row", FEATURE4, updateSpeakerVolume);
+      afterUpdate("mpc-players-card", FEATURE4, updateGroupVolume);
     });
-    afterUpdate("mpc-grouped-player-menu", FEATURE3, openSpeakersInsteadOfMenu);
+    afterUpdate("mpc-grouped-player-menu", FEATURE4, openSpeakersInsteadOfMenu);
   }
   var sliders = /* @__PURE__ */ new WeakMap();
   function createSlider({ id, label, onChange }) {
@@ -1920,7 +1960,7 @@
         volume_level: percent / 100
       });
     } catch (error) {
-      warn(FEATURE3, error);
+      warn(FEATURE4, error);
     }
   }
   function updateGroupVolume(list) {
@@ -1948,7 +1988,7 @@
         try {
           await list.controller?.ActivePlayer?.setActiveGroupVolume(percent);
         } catch (error) {
-          warn(FEATURE3, error);
+          warn(FEATURE4, error);
         }
       }
     });

@@ -1,4 +1,4 @@
-import { getHass } from './home-assistant.js';
+import { callServiceWithResponse, getHass } from './home-assistant.js';
 
 const sourceRequests = new Map();
 
@@ -20,4 +20,20 @@ export function loadSources(username, entityId) {
     sourceRequests.set(username, request);
   }
   return sourceRequests.get(username);
+}
+
+/** Sends a command to Music Assistant on behalf of the user. */
+export async function askAsUser(username, entryId, command, data) {
+  const { result } = await callServiceWithResponse('mass_queue', 'send_command', {
+    config_entry_id: entryId,
+    command,
+    data: { ...data, user: username },
+  });
+  return result;
+}
+
+/** Address of an item's cover, if the browser can load it without Music Assistant. */
+export function imageOf(item) {
+  const thumbnail = item?.metadata?.images?.find(({ type }) => type === 'thumb');
+  return thumbnail?.remotely_accessible ? thumbnail.path : null;
 }

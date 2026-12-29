@@ -94,7 +94,7 @@ user:
     mass_username: anna
 ```
 
-Wer welches Konto sieht, legst du in Music Assistant beim Zugriff der jeweiligen Musikquelle fest. Die Empfehlungen eines Kontos, das der Benutzer der Integration nicht sieht, brauchen beim ersten Laden einige Sekunden länger.
+Wer welches Konto sieht, legst du in Music Assistant beim Zugriff der jeweiligen Musikquelle fest. Die Empfehlungen eines Kontos, das der Benutzer der Integration nicht sieht, brauchen beim allerersten Laden einige Sekunden länger. Danach zeigt die Karte sofort die Empfehlungen vom letzten Mal und erneuert sie im Hintergrund.
 
 ## Entwicklung
 
