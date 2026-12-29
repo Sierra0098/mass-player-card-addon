@@ -4,8 +4,9 @@ export const getState = (entityId) => getHass().states[entityId];
 
 export const callService = (domain, service, data) => getHass().callService(domain, service, data);
 
-export async function callServiceWithResponse(domain, service, data) {
-  const { response } = await getHass().callWS({
+/** The card's own `hass` asks on behalf of the Music Assistant user, see `user-account.js`. */
+export async function callServiceWithResponse(domain, service, data, hass = getHass()) {
+  const { response } = await hass.callWS({
     type: 'call_service',
     domain,
     service,

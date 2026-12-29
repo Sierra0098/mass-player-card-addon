@@ -86,6 +86,16 @@ media_browser:
           media_content_type: radio
 ```
 
+**Benutzer.** Mit der Option `user` der Karte sieht und spielt jeder die Musik aus seinem eigenen Konto in Music Assistant, auch bei den Empfehlungen. Jeder Benutzer von Home Assistant, der die Karte öffnet, braucht einen Eintrag:
+
+```yaml
+user:
+  - hass_user_id: 0123456789abcdef0123456789abcdef
+    mass_username: anna
+```
+
+Wer welches Konto sieht, legst du in Music Assistant beim Zugriff der jeweiligen Musikquelle fest. Gib jede Quelle auch für den Benutzer „Home Assistant“ frei, sonst laden Empfehlungen langsam und eigene Playlists lassen sich nicht öffnen.
+
 ## Entwicklung
 
 Der Quelltext liegt in `src/`: je Funktion eine Datei in `features/`, je Baustein der Karte eine Datei in `styles/`. `mass-player-card-addon.js` wird daraus gebaut und nicht von Hand geändert.

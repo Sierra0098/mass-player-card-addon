@@ -15,6 +15,7 @@ import { installSpeakerStatus } from './features/speaker-status.js';
 import { installStableStartup } from './features/stable-startup.js';
 import { installStations } from './features/stations.js';
 import { installThemeColors } from './features/theme-colors.js';
+import { installUserAccount } from './features/user-account.js';
 import { installVolume } from './features/volume.js';
 import { installStyles } from './styles.js';
 
@@ -42,6 +43,7 @@ if (!addon.version) {
   installQueueScroll();
   installSheetNavigation();
 
+  installUserAccount();
   installLibraryLoading();
   installLibraryTabs();
   installSearch();

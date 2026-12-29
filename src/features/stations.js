@@ -1,23 +1,52 @@
-import { afterUpdate } from '../lib/patch.js';
+import { warn } from '../lib/log.js';
+import { loadSources, massUserOf } from '../lib/mass-user.js';
+import { afterUpdate, refresh } from '../lib/patch.js';
 
 const SECTION_NAME = 'Sender';
 const TITLE_SUFFIX = ' und ähnliche Künstler:innen';
 
 /**
  * Shows the section "Sender" from `media_browser.sections` on the start page of the library too,
- * together with the radio stations that the music service recommends at the moment.
+ * together with the radio stations that the music service recommends at the moment. Stations of
+ * accounts the user may not see are left out.
  */
 export function installStations() {
   afterUpdate('mpc-media-browser', 'stations', (browser) => {
     const section = browser.config?.sections?.find(({ name }) => name === SECTION_NAME);
-    if (section && browser.cards?.recents?.main?.length) addStations(browser, section);
+    const sources = section && sourcesOf(browser);
+    if (sources && browser.cards?.recents?.main?.length) addStations(browser, section, sources);
   });
 }
 
-function addStations(browser, section) {
+/** Undefined until the sources are known. */
+const knownSources = new WeakMap();
+
+function sourcesOf(browser) {
+  const { browserController: library } = browser;
+  if (!library) return undefined;
+  if (!knownSources.has(library)) {
+    knownSources.set(library, undefined);
+    const username = massUserOf(library.config);
+    Promise.resolve(username ? loadSources(username, library.activeEntityId) : [])
+      .then((sources) => {
+        knownSources.set(library, sources);
+        refresh(browser);
+      })
+      .catch((error) => warn('stations', error));
+  }
+  return knownSources.get(library);
+}
+
+/** Only ids with the name of an account, such as `apple_music--AbCd1234://…`, belong to one. */
+function isVisible({ media_content_id: id }, sources) {
+  const [source] = id.split('://');
+  return !sources.length || !source.includes('--') || sources.includes(source);
+}
+
+function addStations(browser, section, sources) {
   const { recents, recommendations, favorites } = browser.cards;
   const key = `custom-${section.name}`;
-  const stations = collectStations(section, recommendations);
+  const stations = collectStations(section, recommendations, sources);
 
   const isOutdated = !sameItems(recents[key], stations);
   if (isOutdated) recents[key] = stations;
@@ -34,20 +63,21 @@ function addStations(browser, section) {
   }
 
   const { activeSection, activeSubSection } = browser;
-  const isVisible =
+  const isShown =
     (isTileMissing && activeSubSection === 'main') || (isOutdated && activeSubSection === key);
-  if (activeSection === 'recents' && isVisible) browser.setActiveCards();
+  if (activeSection === 'recents' && isShown) browser.setActiveCards();
 }
 
 /** Configured stations first. A recommended station of the same name is fresher and replaces it. */
-function collectStations(section, recommendations) {
+function collectStations(section, recommendations, sources) {
   const recommended = new Map();
   for (const card of Object.values(recommendations ?? {}).flat()) {
     if (card.data?.media_content_type === 'radio' && !recommended.has(card.title)) {
       recommended.set(card.title, card);
     }
   }
-  const configured = section.items.map((item) => {
+  const items = section.items.filter((item) => isVisible(item, sources));
+  const configured = items.map((item) => {
     const card = recommended.get(item.name) ?? toCard(item);
     recommended.delete(item.name);
     return card;

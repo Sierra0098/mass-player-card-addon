@@ -37,8 +37,8 @@
   var getHass = () => document.querySelector("home-assistant").hass;
   var getState = (entityId) => getHass().states[entityId];
   var callService = (domain, service, data) => getHass().callService(domain, service, data);
-  async function callServiceWithResponse(domain, service, data) {
-    const { response } = await getHass().callWS({
+  async function callServiceWithResponse(domain, service, data, hass = getHass()) {
+    const { response } = await hass.callWS({
       type: "call_service",
       domain,
       service,
@@ -93,6 +93,7 @@
   // src/lib/card.js
   var CARD = "mass-player-card";
   var stateFilters = [];
+  var hassFilters = [];
   var hassListeners = [];
   var hassPatched = false;
   var onCard = (feature, setUp) => onRenderRoot(CARD, (card) => {
@@ -104,6 +105,10 @@
   });
   function addStateFilter(filter) {
     stateFilters.push(filter);
+    patchHass();
+  }
+  function addHassFilter(filter) {
+    hassFilters.push(filter);
     patchHass();
   }
   function onHassChange(listener) {
@@ -127,7 +132,7 @@
       Object.defineProperty(prototype, "hass", {
         ...descriptor,
         set(hass) {
-          descriptor.set.call(this, applyFilters(this, hass));
+          descriptor.set.call(this, hass && applyFilters(this, hass));
           for (const listener of hassListeners) {
             try {
               listener(this);
@@ -143,11 +148,12 @@
   function applyFilters(card, hass) {
     const changed = {};
     for (const { entity_id: entityId } of card.config?.entities ?? []) {
-      const state = hass?.states[entityId];
+      const state = hass.states[entityId];
       const shown = shownState(entityId, state);
       if (shown !== state) changed[entityId] = shown;
     }
-    return Object.keys(changed).length ? { ...hass, states: { ...hass.states, ...changed } } : hass;
+    const shownHass = Object.keys(changed).length ? { ...hass, states: { ...hass.states, ...changed } } : hass;
+    return hassFilters.reduce((current, filter) => filter(current, card), shownHass);
   }
 
   // src/features/active-speaker.js
@@ -257,14 +263,14 @@
     };
     const { entries } = await view.hass.callWS({ type: "mass_queue/get_info", entity_id: player });
     const topTracks = loadTopTracks(uri, entries);
-    let tracks = await loadLibraryTracks(artist, entries);
+    let tracks = await loadLibraryTracks(view.hass, artist, entries);
     if (!tracks.length) {
       setFlag("data-searching", true);
       const popular = topTracks.then((found) => {
         setFlag("data-popular", true);
         return found;
       });
-      tracks = await Promise.any([searchTracks(artist, entries), popular]).catch(() => []);
+      tracks = await Promise.any([searchTracks(view.hass, artist, entries), popular]).catch(() => []);
       setFlag("data-searching", false);
       setFlag("data-empty", !tracks.length);
     }
@@ -280,28 +286,30 @@
     });
     return topTracks;
   }
-  async function loadLibraryTracks(artist, entries) {
+  async function loadLibraryTracks(hass, artist, entries) {
     try {
-      const { items } = await callServiceWithResponse("music_assistant", "get_library", {
+      const query = {
         config_entry_id: entries.music_assistant,
         media_type: "track",
         search: artist.name,
         limit: LIBRARY_LIMIT,
         order_by: "play_count_desc"
-      });
+      };
+      const { items } = await callServiceWithResponse("music_assistant", "get_library", query, hass);
       return toCardTracks(items, artist);
     } catch (error) {
       warn(FEATURE, error);
       return [];
     }
   }
-  async function searchTracks(artist, entries) {
-    const { tracks } = await callServiceWithResponse("music_assistant", "search", {
+  async function searchTracks(hass, artist, entries) {
+    const query = {
       config_entry_id: entries.music_assistant,
       name: artist.name,
       media_type: ["track"],
       limit: SEARCH_LIMIT
-    });
+    };
+    const { tracks } = await callServiceWithResponse("music_assistant", "search", query, hass);
     return requireTracks(toCardTracks(tracks, artist));
   }
   function appendWhenLoaded(view, topTracks, isShown) {
@@ -745,6 +753,23 @@
       loads.set(library, { time: Date.now(), providers: providersOf(library) });
     });
   });
+  function reloadLibrary(card) {
+    const library = card._controller.Browser;
+    const reload = () => {
+      loads.delete(library);
+      library.resetAndGenerateSections();
+    };
+    if (!library._updatingCards) {
+      reload();
+      return;
+    }
+    const onUpdate = ({ detail }) => {
+      if (detail.section !== "all") return;
+      card.removeEventListener("cards-updated", onUpdate);
+      setTimeout(reload, 0);
+    };
+    card.addEventListener("cards-updated", onUpdate);
+  }
   function patchLibrary(prototype) {
     const { resetAndGenerateSections } = prototype;
     prototype.resetAndGenerateSections = function() {
@@ -829,18 +854,18 @@
       (section) => ({ ...section, icon: browser.Icons?.[section.icon] })
     );
     const isMainPage = browser.activeSubSection === "main" && SECTIONS.some(({ value }) => value === browser.activeSection);
-    const isVisible = isMainPage && tabs.length > 1;
-    setPageFlag(browser, "data-tabs", isVisible);
-    if (!isVisible) return;
+    const isVisible2 = isMainPage && tabs.length > 1;
+    setPageFlag(browser, "data-tabs", isVisible2);
+    if (!isVisible2) return;
     const bar = getTabBar(browser, "library-tabs", tabs, (value) => {
       if (browser.activeSection !== value) browser.onFilterType({ detail: { option: value } });
     });
     selectTab(bar, browser.activeSection);
   }
   function updateSearchTabs(browser) {
-    const isVisible = browser.activeSection === "search";
-    setPageFlag(browser, "data-search", isVisible);
-    if (!isVisible) return;
+    const isVisible2 = browser.activeSection === "search";
+    setPageFlag(browser, "data-search", isVisible2);
+    if (!isVisible2) return;
     const available = browser.shadowRoot.querySelector("#search-media-type-menu")?.items ?? [];
     const tabs = SEARCH_TYPES.map((type) => {
       const item = available.find(({ option }) => option === type.value);
@@ -1579,19 +1604,55 @@
     };
   }
 
+  // src/lib/mass-user.js
+  var sourceRequests = /* @__PURE__ */ new Map();
+  function massUserOf(config) {
+    const user = config?.user;
+    if (!Array.isArray(user)) return user || void 0;
+    const hassUserId = getHass().user.id;
+    return user.find((entry) => entry.hass_user_id === hassUserId)?.mass_username;
+  }
+  function loadSources(username, entityId) {
+    if (!sourceRequests.has(username)) {
+      const request = getHass().callWS({ type: "mass_queue/get_user_info", entity_id: entityId, username }).then((info) => info.provider_filter ?? []);
+      request.catch(() => sourceRequests.delete(username));
+      sourceRequests.set(username, request);
+    }
+    return sourceRequests.get(username);
+  }
+
   // src/features/stations.js
   var SECTION_NAME = "Sender";
   var TITLE_SUFFIX = " und ähnliche Künstler:innen";
   function installStations() {
     afterUpdate("mpc-media-browser", "stations", (browser) => {
       const section = browser.config?.sections?.find(({ name }) => name === SECTION_NAME);
-      if (section && browser.cards?.recents?.main?.length) addStations(browser, section);
+      const sources = section && sourcesOf(browser);
+      if (sources && browser.cards?.recents?.main?.length) addStations(browser, section, sources);
     });
   }
-  function addStations(browser, section) {
+  var knownSources = /* @__PURE__ */ new WeakMap();
+  function sourcesOf(browser) {
+    const { browserController: library } = browser;
+    if (!library) return void 0;
+    if (!knownSources.has(library)) {
+      knownSources.set(library, void 0);
+      const username = massUserOf(library.config);
+      Promise.resolve(username ? loadSources(username, library.activeEntityId) : []).then((sources) => {
+        knownSources.set(library, sources);
+        refresh(browser);
+      }).catch((error) => warn("stations", error));
+    }
+    return knownSources.get(library);
+  }
+  function isVisible({ media_content_id: id }, sources) {
+    const [source] = id.split("://");
+    return !sources.length || !source.includes("--") || sources.includes(source);
+  }
+  function addStations(browser, section, sources) {
     const { recents, recommendations, favorites } = browser.cards;
     const key = `custom-${section.name}`;
-    const stations = collectStations(section, recommendations);
+    const stations = collectStations(section, recommendations, sources);
     const isOutdated = !sameItems(recents[key], stations);
     if (isOutdated) recents[key] = stations;
     if (favorites?.[key] && !sameItems(favorites[key], stations)) favorites[key] = stations;
@@ -1605,17 +1666,18 @@
       });
     }
     const { activeSection, activeSubSection } = browser;
-    const isVisible = isTileMissing && activeSubSection === "main" || isOutdated && activeSubSection === key;
-    if (activeSection === "recents" && isVisible) browser.setActiveCards();
+    const isShown = isTileMissing && activeSubSection === "main" || isOutdated && activeSubSection === key;
+    if (activeSection === "recents" && isShown) browser.setActiveCards();
   }
-  function collectStations(section, recommendations) {
+  function collectStations(section, recommendations, sources) {
     const recommended = /* @__PURE__ */ new Map();
     for (const card of Object.values(recommendations ?? {}).flat()) {
       if (card.data?.media_content_type === "radio" && !recommended.has(card.title)) {
         recommended.set(card.title, card);
       }
     }
-    const configured = section.items.map((item) => {
+    const items = section.items.filter((item) => isVisible(item, sources));
+    const configured = items.map((item) => {
       const card = recommended.get(item.name) ?? toCard(item);
       recommended.delete(item.name);
       return card;
@@ -1642,6 +1704,84 @@
   var installThemeColors = () => onCard("theme colors", (card) => {
     card._controller.ActivePlayer.getActiveArtwork = () => void 0;
   });
+
+  // src/features/user-account.js
+  var PERSONAL_ACTIONS = ["get_library", "search", "play_media"];
+  function installUserAccount() {
+    addHassFilter((hass, { config }) => {
+      const username = massUserOf(config);
+      return username ? hassOfUser(hass, username) : hass;
+    });
+    onCard("user account", (card) => {
+      const username = massUserOf(card.config);
+      const library = card._controller.Browser;
+      if (!username || library.hass.massUser === username) return;
+      library.hass = hassOfUser(library.hass, username);
+      library.actions.hass = library.hass;
+      reloadLibrary(card);
+    });
+  }
+  function hassOfUser(hass, username) {
+    const asUser = (domain, service, data) => domain === "music_assistant" && PERSONAL_ACTIONS.includes(service) ? { ...data, username } : data;
+    return {
+      ...hass,
+      massUser: username,
+      callService: (domain, service, data, ...rest) => hass.callService(domain, service, asUser(domain, service, data), ...rest),
+      callWS: async (message) => {
+        if (message.type !== "call_service") return hass.callWS(message);
+        const { domain, service, service_data: data } = message;
+        if (domain === "mass_queue" && service === "get_recommendations") {
+          return { response: { response: await loadRecommendations(username, data.entity) } };
+        }
+        return hass.callWS({ ...message, service_data: asUser(domain, service, data) });
+      }
+    };
+  }
+  async function loadRecommendations(username, entityId) {
+    const sources = await loadSources(username, entityId);
+    const loadShared = (filter) => callServiceWithResponse("mass_queue", "get_recommendations", { entity: entityId, ...filter });
+    if (!sources.length) return (await loadShared()).response;
+    const { entries } = await getHass().callWS({ type: "mass_queue/get_info", entity_id: entityId });
+    const ask = async (command, data) => {
+      const { result } = await callServiceWithResponse("mass_queue", "send_command", {
+        config_entry_id: entries.mass_queue,
+        command,
+        data: { ...data, user: username }
+      });
+      return result;
+    };
+    const [rows, shared] = await Promise.all([
+      ask("music/recommendations"),
+      loadShared({ providers: sources })
+    ]);
+    const keyOf = (row) => JSON.stringify([row.provider, row.item_id]);
+    const sharedRows = new Map(shared.response.map((row) => [keyOf(row), row]));
+    return Promise.all(
+      rows.map(async (row) => {
+        const sharedRow = sharedRows.get(keyOf(row));
+        if (sharedRow) return sharedRow;
+        const items = await ask("music/recommendations/items", {
+          provider: row.provider,
+          item_id: row.item_id
+        }).catch((error) => {
+          warn("recommendations", error);
+          return [];
+        });
+        return { ...row, items: items.filter(({ uri }) => uri).map(toRecommendedItem) };
+      })
+    );
+  }
+  function toRecommendedItem({ item_id, name, sort_name, uri, media_type, metadata }) {
+    const thumbnail = metadata?.images?.find(({ type }) => type === "thumb");
+    return {
+      item_id,
+      name,
+      sort_name,
+      uri,
+      media_type,
+      image: thumbnail?.remotely_accessible ? thumbnail.path : null
+    };
+  }
 
   // src/features/volume.js
   var FEATURE3 = "volume";
@@ -2306,6 +2446,7 @@ mpc-section-header {
     installQueueOrder();
     installQueueScroll();
     installSheetNavigation();
+    installUserAccount();
     installLibraryLoading();
     installLibraryTabs();
     installSearch();

@@ -65,14 +65,14 @@ async function loadTracks({ view, uri, player, getArtistTracks, isShown, setFlag
   const { entries } = await view.hass.callWS({ type: 'mass_queue/get_info', entity_id: player });
   const topTracks = loadTopTracks(uri, entries);
 
-  let tracks = await loadLibraryTracks(artist, entries);
+  let tracks = await loadLibraryTracks(view.hass, artist, entries);
   if (!tracks.length) {
     setFlag('data-searching', true);
     const popular = topTracks.then((found) => {
       setFlag('data-popular', true);
       return found;
     });
-    tracks = await Promise.any([searchTracks(artist, entries), popular]).catch(() => []);
+    tracks = await Promise.any([searchTracks(view.hass, artist, entries), popular]).catch(() => []);
     setFlag('data-searching', false);
     setFlag('data-empty', !tracks.length);
   }
@@ -89,15 +89,16 @@ function loadTopTracks(uri, entries) {
   return topTracks;
 }
 
-async function loadLibraryTracks(artist, entries) {
+async function loadLibraryTracks(hass, artist, entries) {
   try {
-    const { items } = await callServiceWithResponse('music_assistant', 'get_library', {
+    const query = {
       config_entry_id: entries.music_assistant,
       media_type: 'track',
       search: artist.name,
       limit: LIBRARY_LIMIT,
       order_by: 'play_count_desc',
-    });
+    };
+    const { items } = await callServiceWithResponse('music_assistant', 'get_library', query, hass);
     return toCardTracks(items, artist);
   } catch (error) {
     warn(FEATURE, error);
@@ -105,13 +106,14 @@ async function loadLibraryTracks(artist, entries) {
   }
 }
 
-async function searchTracks(artist, entries) {
-  const { tracks } = await callServiceWithResponse('music_assistant', 'search', {
+async function searchTracks(hass, artist, entries) {
+  const query = {
     config_entry_id: entries.music_assistant,
     name: artist.name,
     media_type: ['track'],
     limit: SEARCH_LIMIT,
-  });
+  };
+  const { tracks } = await callServiceWithResponse('music_assistant', 'search', query, hass);
   return requireTracks(toCardTracks(tracks, artist));
 }
 

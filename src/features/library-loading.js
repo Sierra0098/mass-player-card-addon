@@ -28,6 +28,26 @@ export const installLibraryLoading = () =>
     });
   });
 
+/** Loads the library again, after the load that may be running. */
+export function reloadLibrary(card) {
+  const library = card._controller.Browser;
+  const reload = () => {
+    loads.delete(library);
+    library.resetAndGenerateSections();
+  };
+  if (!library._updatingCards) {
+    reload();
+    return;
+  }
+  const onUpdate = ({ detail }) => {
+    if (detail.section !== 'all') return;
+    card.removeEventListener('cards-updated', onUpdate);
+    // The card only accepts the next load once this event is over.
+    setTimeout(reload, 0);
+  };
+  card.addEventListener('cards-updated', onUpdate);
+}
+
 function patchLibrary(prototype) {
   const { resetAndGenerateSections } = prototype;
   prototype.resetAndGenerateSections = function () {
