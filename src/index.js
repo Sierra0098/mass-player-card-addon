@@ -7,6 +7,7 @@ import { installLibraryLoading } from './features/library-loading.js';
 import { installLibraryTabs } from './features/library-tabs.js';
 import { installPrerender } from './features/prerender.js';
 import { installQueue } from './features/queue.js';
+import { installQueueOrder } from './features/queue-order.js';
 import { installSearch } from './features/search.js';
 import { installSheetNavigation } from './features/sheet-navigation.js';
 import { installSpeakerStatus } from './features/speaker-status.js';
@@ -36,6 +37,7 @@ if (!addon.version) {
 
   installActiveSpeaker();
   installQueue();
+  installQueueOrder();
   installSheetNavigation();
 
   installLibraryLoading();

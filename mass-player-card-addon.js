@@ -1011,6 +1011,97 @@
     }, 150);
   }
 
+  // src/features/queue-order.js
+  var MAX_ITEMS = 500;
+  var RETRY_DELAY2 = 100;
+  var SMART_SHUFFLE_DELAY = 2e3;
+  function installQueueOrder() {
+    onCard("queue order", (card) => {
+      const queue2 = card._controller.Queue;
+      repeatSkippedUpdates(queue2);
+      useRealOrder(card, queue2);
+    });
+  }
+  function repeatSkippedUpdates(queue2) {
+    const { _getQueue: loadQueue } = queue2;
+    let retry;
+    queue2._getQueue = async function(attempt) {
+      if (!this._updatingQueue) return loadQueue.call(this, attempt);
+      clearTimeout(retry);
+      retry = setTimeout(() => this.getQueue(), RETRY_DELAY2);
+      return void 0;
+    };
+  }
+  function useRealOrder(card, queue2) {
+    const { actions } = queue2;
+    const { getQueue } = actions;
+    let known;
+    const reload = () => {
+      known = void 0;
+      return queue2.getQueue();
+    };
+    actions.getQueue = async function(options) {
+      const entityId = this.player_entity;
+      const listed = await getQueue.call(this, options);
+      if (!listed?.length) return listed;
+      const { active_queue: queueId, shuffle } = getState(entityId)?.attributes ?? {};
+      const key = JSON.stringify([queueId, shuffle, listed.map((item) => item.queue_item_id)]);
+      if (known?.key !== key) {
+        const shuffled = known?.queueId === queueId && known.shuffle !== shuffle;
+        const items = await loadItems(entityId, queueId, options?.offset).catch((error) => {
+          warn("queue order", error);
+          return listed;
+        });
+        known = { key, queueId, shuffle, items };
+        if (shuffled) setTimeout(reload, SMART_SHUFFLE_DELAY);
+      }
+      const listedById = new Map(listed.map((item) => [item.queue_item_id, item]));
+      return known.items.map((item) => ({ ...listedById.get(item.queue_item_id) ?? item }));
+    };
+    for (const move of ["MoveQueueItemUp", "MoveQueueItemDown", "MoveQueueItemNext"]) {
+      const moveItem = actions[move];
+      actions[move] = async function(queueItemId) {
+        await moveItem.call(this, queueItemId);
+        await reload();
+      };
+    }
+    void onQueueEvent(card, ({ queue_id: queueId, current_item: current, next_item: next }) => {
+      if (queueId === known?.queueId && !isFollowedBy(known.items, current, next)) void reload();
+    });
+    void reload();
+  }
+  async function onQueueEvent(card, listener) {
+    const { connection, user } = getHass();
+    if (!user.is_admin) return;
+    const unsubscribe = await connection.subscribeEvents(({ data }) => {
+      if (!card.isConnected) void unsubscribe();
+      else if (data.type === "queue_updated") listener(data.data);
+    }, "mass_queue");
+  }
+  function isFollowedBy(items, current, next) {
+    if (!current || !next) return true;
+    const index = items.findIndex((item) => item.queue_item_id === current.queue_item_id);
+    return items[index + 1]?.queue_item_id === next.queue_item_id;
+  }
+  async function loadItems(entityId, queueId, offset = 0) {
+    const { entries } = await getHass().callWS({ type: "mass_queue/get_info", entity_id: entityId });
+    const { result } = await callServiceWithResponse("mass_queue", "send_command", {
+      config_entry_id: entries.mass_queue,
+      command: "player_queues/items",
+      data: { queue_id: String(queueId), limit: MAX_ITEMS, offset: Math.max(offset, 0) }
+    });
+    return result.map(toQueueItem);
+  }
+  var toQueueItem = ({ queue_item_id: id, name, media_item: media, image }) => ({
+    queue_item_id: id,
+    media_title: media?.name ?? name,
+    media_album_name: media?.album?.name ?? "",
+    media_artist: (media?.artists ?? []).map((artist) => artist.name).join(", "),
+    media_content_id: media?.uri ?? "",
+    media_image: image?.remotely_accessible ? image.path : "",
+    favorite: media?.favorite ?? false
+  });
+
   // src/features/search.js
   var TAG2 = "mpc-media-browser";
   var FEATURE2 = "search";
@@ -2181,6 +2272,7 @@ mpc-section-header {
     installVolume();
     installActiveSpeaker();
     installQueue();
+    installQueueOrder();
     installSheetNavigation();
     installLibraryLoading();
     installLibraryTabs();

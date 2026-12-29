@@ -24,7 +24,7 @@ Jeder verbundene Lautsprecher hat seine eigene Lautstärke, dazu gibt es einen R
 
 ### Warteschlange und Mediathek
 
-Beide fahren als Fläche über den Player. Ab 640 px Breite steht der Player links, die andere Ansicht rechts. Die Mediathek hat Reiter statt eines Filtermenüs. Sie wird höchstens alle fünf Minuten neu geladen statt bei jedem Öffnen, und Cover kommen in passender Größe.
+Beide fahren als Fläche über den Player. Nach Shuffle und Umsortieren zeigt die Warteschlange sofort die Reihenfolge, die wirklich gespielt wird. Ab 640 px Breite steht der Player links, die andere Ansicht rechts. Die Mediathek hat Reiter statt eines Filtermenüs. Sie wird höchstens alle fünf Minuten neu geladen statt bei jedem Öffnen, und Cover kommen in passender Größe.
 
 |                             Warteschlange                             |                           Mediathek                           |
 | :-------------------------------------------------------------------: | :-----------------------------------------------------------: |
