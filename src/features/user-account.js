@@ -46,13 +46,23 @@ function hassOfUser(hass, username, card) {
         return { response: { response: rows } };
       }
       const answer = hass.callWS({ ...message, service_data: asUser(domain, service, data) });
-      if (domain !== 'mass_queue' || service !== 'get_playlist_tracks') return answer;
-      // The integration cannot open playlists that only the user may see.
-      return answer.catch(async () => ({
-        response: { tracks: await loadPlaylistTracks(username, data) },
-      }));
+      return domain === 'mass_queue' && service === 'get_playlist_tracks'
+        ? completePlaylist(answer, username, data)
+        : answer;
     },
   };
+}
+
+/** The integration finds no tracks in playlists that only the user may see. */
+async function completePlaylist(request, username, data) {
+  const answer = await request.catch(() => undefined);
+  if (answer?.response?.tracks?.length) return answer;
+  try {
+    return { response: { tracks: await loadPlaylistTracks(username, data) } };
+  } catch (error) {
+    if (answer) return answer;
+    throw error;
+  }
 }
 
 async function loadPlaylistTracks(username, { uri, config_entry_id: entryId }) {
