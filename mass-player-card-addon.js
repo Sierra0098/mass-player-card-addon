@@ -1072,6 +1072,7 @@
   function useRealOrder(card, queue2) {
     const { actions } = queue2;
     const { getQueue } = actions;
+    const markCurrent = createCurrentMarker();
     let known;
     const reload = () => {
       known = void 0;
@@ -1085,15 +1086,19 @@
       const key = JSON.stringify([queueId, shuffle, listed.map((item) => item.queue_item_id)]);
       if (known?.key !== key) {
         const shuffled = known?.queueId === queueId && known.shuffle !== shuffle;
-        const items = await loadItems(entityId, queueId, options?.offset).catch((error) => {
+        const items2 = await loadItems(entityId, queueId, options?.offset).catch((error) => {
           warn("queue order", error);
           return listed;
         });
-        known = { key, queueId, shuffle, items };
+        known = { key, queueId, shuffle, items: items2 };
         if (shuffled) setTimeout(reload, SMART_SHUFFLE_DELAY);
       }
       const listedById = new Map(listed.map((item) => [item.queue_item_id, item]));
-      return known.items.map((item) => ({ ...listedById.get(item.queue_item_id) ?? item }));
+      const items = known.items.map((item) => ({
+        ...listedById.get(item.queue_item_id) ?? item
+      }));
+      await markCurrent(entityId, items).catch((error) => warn("current track", error));
+      return items;
     };
     for (const move of ["MoveQueueItemUp", "MoveQueueItemDown", "MoveQueueItemNext"]) {
       const moveItem = actions[move];
@@ -1106,6 +1111,23 @@
       if (queueId === known?.queueId && !isFollowedBy(known.items, current, next)) void reload();
     });
     void reload();
+  }
+  function createCurrentMarker() {
+    let current = {};
+    return async (entityId, items) => {
+      const { media_content_id: contentId } = getState(entityId)?.attributes ?? {};
+      if (!contentId || items.some((item2) => item2.media_content_id === contentId)) return;
+      if (current.contentId !== contentId) {
+        const queues = await callServiceWithResponse("music_assistant", "get_queue", {
+          entity_id: entityId
+        });
+        const item2 = queues[entityId]?.current_item;
+        if (item2?.media_item?.uri !== contentId) return;
+        current = { contentId, itemId: item2.queue_item_id };
+      }
+      const item = items.find(({ queue_item_id: id }) => id === current.itemId);
+      if (item) item.media_content_id = contentId;
+    };
   }
   async function onQueueEvent(card, listener) {
     const { connection, user } = getHass();

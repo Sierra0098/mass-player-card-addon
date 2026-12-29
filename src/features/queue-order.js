@@ -34,6 +34,7 @@ function repeatSkippedUpdates(queue) {
 function useRealOrder(card, queue) {
   const { actions } = queue;
   const { getQueue } = actions;
+  const markCurrent = createCurrentMarker();
   let known;
 
   const reload = () => {
@@ -60,7 +61,11 @@ function useRealOrder(card, queue) {
     }
 
     const listedById = new Map(listed.map((item) => [item.queue_item_id, item]));
-    return known.items.map((item) => ({ ...(listedById.get(item.queue_item_id) ?? item) }));
+    const items = known.items.map((item) => ({
+      ...(listedById.get(item.queue_item_id) ?? item),
+    }));
+    await markCurrent(entityId, items).catch((error) => warn('current track', error));
+    return items;
   };
 
   for (const move of ['MoveQueueItemUp', 'MoveQueueItemDown', 'MoveQueueItemNext']) {
@@ -75,6 +80,29 @@ function useRealOrder(card, queue) {
     if (queueId === known?.queueId && !isFollowedBy(known.items, current, next)) void reload();
   });
   void reload();
+}
+
+/**
+ * The card finds the current track by its id. Music Assistant may give a track the id from the own
+ * library when it starts, but the listed queue keeps the old one, and the player shows no cover.
+ * Hand over the new id in that case.
+ */
+function createCurrentMarker() {
+  let current = {};
+  return async (entityId, items) => {
+    const { media_content_id: contentId } = getState(entityId)?.attributes ?? {};
+    if (!contentId || items.some((item) => item.media_content_id === contentId)) return;
+    if (current.contentId !== contentId) {
+      const queues = await callServiceWithResponse('music_assistant', 'get_queue', {
+        entity_id: entityId,
+      });
+      const item = queues[entityId]?.current_item;
+      if (item?.media_item?.uri !== contentId) return;
+      current = { contentId, itemId: item.queue_item_id };
+    }
+    const item = items.find(({ queue_item_id: id }) => id === current.itemId);
+    if (item) item.media_content_id = contentId;
+  };
 }
 
 /** Events of the integration, only available to administrators. */
