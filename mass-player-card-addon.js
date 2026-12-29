@@ -997,6 +997,8 @@
   // src/features/library-paging.js
   var TAG2 = "mpc-browser-cards";
   var PAGE_SIZE = 50;
+  var STEP = 10;
+  var STEP_DELAY = 60;
   var SCREENS_AHEAD = 2;
   var LOADERS = { favorites: "getFavoriteSection", recents: "getRecentSection" };
   var progress = /* @__PURE__ */ new WeakMap();
@@ -1028,8 +1030,11 @@
       progress.set(grown, { offset: offset + PAGE_SIZE, isComplete: page.length < PAGE_SIZE });
       if (library.items[section][type] !== list) return;
       library.items[section][type] = grown;
-      if (browser.activeSection === section && browser.activeSubSection === type) {
-        browser.activeCards = ofSelectedSource(browser, grown);
+      const isOpen = () => browser.activeSection === section && browser.activeSubSection === type;
+      for (let count = list.length + STEP; isOpen(); count += STEP) {
+        browser.activeCards = ofSelectedSource(browser, grown.slice(0, count));
+        if (count >= grown.length) break;
+        await wait(STEP_DELAY);
       }
     } catch (error) {
       progress.set(list, { offset, isComplete: true });

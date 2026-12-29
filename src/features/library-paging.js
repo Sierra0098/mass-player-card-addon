@@ -1,10 +1,13 @@
-import { hostOf } from '../lib/dom.js';
+import { hostOf, wait } from '../lib/dom.js';
 import { warn } from '../lib/log.js';
 import { afterUpdate, onRenderRoot, refresh } from '../lib/patch.js';
 import { ofSelectedSource } from './playlist-sources.js';
 
 const TAG = 'mpc-browser-cards';
 const PAGE_SIZE = 50;
+/** Drawing a whole part at once would block the browser for half a second. */
+const STEP = 10;
+const STEP_DELAY = 60;
 /** Load the next part when less than this many screens are left below. */
 const SCREENS_AHEAD = 2;
 
@@ -50,8 +53,11 @@ async function loadIfNeeded(cards) {
     // Meanwhile the library may have been loaded again, or the user may have left the list.
     if (library.items[section][type] !== list) return;
     library.items[section][type] = grown;
-    if (browser.activeSection === section && browser.activeSubSection === type) {
-      browser.activeCards = ofSelectedSource(browser, grown);
+    const isOpen = () => browser.activeSection === section && browser.activeSubSection === type;
+    for (let count = list.length + STEP; isOpen(); count += STEP) {
+      browser.activeCards = ofSelectedSource(browser, grown.slice(0, count));
+      if (count >= grown.length) break;
+      await wait(STEP_DELAY);
     }
   } catch (error) {
     progress.set(list, { offset, isComplete: true });
