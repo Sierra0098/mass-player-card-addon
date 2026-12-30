@@ -1167,7 +1167,8 @@
   // src/features/local-covers.js
   var FEATURE2 = "local covers";
   var MAX_SIZE = 512;
-  var PRELOAD_MARGIN = "300px";
+  var PRELOAD_MARGIN = "600px";
+  var STORE = "mass-player-card-addon-covers";
   var EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   var COLLECTION_VIEWS = ["album", "artist", "playlist", "podcast"];
   var pending = /* @__PURE__ */ new WeakMap();
@@ -1223,11 +1224,20 @@
   }
   function copyOf({ url, item }) {
     if (!copies.has(url)) {
-      const request = loadCopy(item);
+      const request = storedCopy(url, () => loadCopy(item)).then(URL.createObjectURL);
       request.catch(() => copies.delete(url));
       copies.set(url, request);
     }
     return copies.get(url);
+  }
+  async function storedCopy(url, load) {
+    const store2 = await caches.open(STORE).catch(() => void 0);
+    const stored = await store2?.match(url);
+    if (stored) return stored.blob();
+    const copy = await load();
+    store2?.put(url, new Response(copy)).catch(() => {
+    });
+    return copy;
   }
   async function loadCopy(item) {
     if (!item) throw new Error("Unknown item");
@@ -1246,8 +1256,7 @@
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     canvas.getContext("2d").drawImage(original, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    return URL.createObjectURL(blob);
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   }
 
   // src/features/prerender.js

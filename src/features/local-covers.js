@@ -5,7 +5,8 @@ import { afterUpdate } from '../lib/patch.js';
 
 const FEATURE = 'local covers';
 const MAX_SIZE = 512;
-const PRELOAD_MARGIN = '300px';
+const PRELOAD_MARGIN = '600px';
+const STORE = 'mass-player-card-addon-covers';
 const EMPTY_IMAGE =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -84,11 +85,22 @@ async function show(image) {
 
 function copyOf({ url, item }) {
   if (!copies.has(url)) {
-    const request = loadCopy(item);
+    const request = storedCopy(url, () => loadCopy(item)).then(URL.createObjectURL);
     request.catch(() => copies.delete(url));
     copies.set(url, request);
   }
   return copies.get(url);
+}
+
+/** Loading takes seconds. The address changes with the cover, so a stored copy never gets old. */
+async function storedCopy(url, load) {
+  const store = await caches.open(STORE).catch(() => undefined);
+  const stored = await store?.match(url);
+  if (stored) return stored.blob();
+  const copy = await load();
+  // Without space left it is loaded again next time.
+  store?.put(url, new Response(copy)).catch(() => {});
+  return copy;
 }
 
 /** The original can be several megabytes large, so keep a smaller copy. */
@@ -110,6 +122,5 @@ async function loadCopy(item) {
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   canvas.getContext('2d').drawImage(original, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-  return URL.createObjectURL(blob);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
 }
