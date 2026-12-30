@@ -238,12 +238,12 @@
   }
   function patchActions(view, actions) {
     const getArtistTracks = actions.actionGetArtistTracks.bind(actions);
-    actions.actionGetArtistTracks = async (uri, player) => {
+    actions.actionGetArtistTracks = async (uri, player2) => {
       const isShown = () => view.collectionData?.media_content_id === uri;
       const setFlag = (name, isOn) => isShown() && view.toggleAttribute(name, isOn);
       let tracks = [];
       try {
-        tracks = await loadTracks({ view, uri, player, getArtistTracks, isShown, setFlag });
+        tracks = await loadTracks({ view, uri, player: player2, getArtistTracks, isShown, setFlag });
       } catch (error) {
         warn(FEATURE, error);
         setFlag("data-empty", true);
@@ -252,16 +252,16 @@
       });
     };
   }
-  async function loadTracks({ view, uri, player, getArtistTracks, isShown, setFlag }) {
+  async function loadTracks({ view, uri, player: player2, getArtistTracks, isShown, setFlag }) {
     for (const flag of ["data-empty", "data-popular", "data-searching"]) setFlag(flag, false);
-    const answer = await getArtistTracks(uri, player).catch((error) => warn(FEATURE, error));
+    const answer = await getArtistTracks(uri, player2).catch((error) => warn(FEATURE, error));
     if (answer?.response?.tracks?.length) return answer.response.tracks;
     const artist = {
       uri,
       name: view.collectionData.media_title,
       image: view.collectionData.media_image
     };
-    const { entries } = await view.hass.callWS({ type: "mass_queue/get_info", entity_id: player });
+    const { entries } = await view.hass.callWS({ type: "mass_queue/get_info", entity_id: player2 });
     const topTracks = loadTopTracks(uri, entries);
     let tracks = await loadLibraryTracks(view.hass, artist, entries);
     if (!tracks.length) {
@@ -482,9 +482,9 @@
     }
     return presentedStates.get(state);
   }
-  function readProgressFromState(player) {
-    const { getPlayerProgress, getPlayerActiveItemDuration } = player;
-    player.getPlayerProgress = async function() {
+  function readProgressFromState(player2) {
+    const { getPlayerProgress, getPlayerActiveItemDuration } = player2;
+    player2.getPlayerProgress = async function() {
       const state = this.activeMediaPlayer;
       if (!isPresented(state)) return getPlayerProgress.call(this);
       const {
@@ -495,7 +495,7 @@
       const elapsed = state.state === "playing" && updatedAt ? (Date.now() - new Date(updatedAt)) / 1e3 : 0;
       return Math.max(0, Math.min(duration, position + elapsed));
     };
-    player.getPlayerActiveItemDuration = async function() {
+    player2.getPlayerActiveItemDuration = async function() {
       const state = this.activeMediaPlayer;
       if (!isPresented(state)) return getPlayerActiveItemDuration.call(this);
       return state.attributes.media_duration ?? 1;
@@ -1164,6 +1164,92 @@
     if (icon && icon.path !== LIBRARY_ICON) icon.path = LIBRARY_ICON;
   }
 
+  // src/features/local-covers.js
+  var FEATURE2 = "local covers";
+  var MAX_SIZE = 512;
+  var PRELOAD_MARGIN = "300px";
+  var EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  var COLLECTION_VIEWS = ["album", "artist", "playlist", "podcast"];
+  var pending = /* @__PURE__ */ new WeakMap();
+  var copies = /* @__PURE__ */ new Map();
+  var player;
+  function installLocalCovers() {
+    if (location.protocol !== "https:") return;
+    onCard(FEATURE2, (card) => player = card.config.entities[0].entity_id);
+    const watch = (tagName, itemOf) => afterUpdate(tagName, FEATURE2, (element) => replaceImages(element, itemOf));
+    watch("mpc-browser-media-card", tileItem);
+    watch("mpc-queue-media-row", (row) => row.media_item?.media_content_id);
+    watch("mpc-collection-track-row", (row) => row.track?.media_content_id);
+    for (const type of COLLECTION_VIEWS) {
+      watch(`mpc-collection-${type}-view`, (view) => view.collectionData?.media_content_id);
+    }
+  }
+  function tileItem(tile, url) {
+    if (tile.config?.thumbnail === url) return tile.config.data.media_content_id;
+    const sections = hostOf(hostOf(tile))?.cards ?? {};
+    const cards = Object.values(sections).flatMap((section) => Object.values(section).flat());
+    return cards.find((card) => card.thumbnail === url && card.data?.media_content_id)?.data.media_content_id;
+  }
+  var observer = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        show(target);
+      }
+    },
+    { rootMargin: PRELOAD_MARGIN }
+  );
+  function replaceImages(element, itemOf) {
+    for (const image of element.shadowRoot.querySelectorAll("img")) {
+      const url = image.getAttribute("src") ?? "";
+      if (url.startsWith("http:")) {
+        pending.set(image, { url, item: itemOf(element, url) });
+        image.src = EMPTY_IMAGE;
+        observer.observe(image);
+      } else if (url !== EMPTY_IMAGE) {
+        pending.delete(image);
+      }
+    }
+  }
+  async function show(image) {
+    const cover = pending.get(image);
+    if (!cover) return;
+    const copy = await copyOf(cover).catch(() => void 0);
+    if (pending.get(image) !== cover) return;
+    pending.delete(image);
+    if (copy) image.src = copy;
+    else image.dispatchEvent(new Event("error"));
+  }
+  function copyOf({ url, item }) {
+    if (!copies.has(url)) {
+      const request = loadCopy(item);
+      request.catch(() => copies.delete(url));
+      copies.set(url, request);
+    }
+    return copies.get(url);
+  }
+  async function loadCopy(item) {
+    if (!item) throw new Error("Unknown item");
+    const { image: data } = await getHass().callWS({
+      type: "mass_queue/get_image",
+      entity_id: player,
+      media_uri: item,
+      force_download: true
+    });
+    const original = new Image();
+    original.src = data;
+    await original.decode();
+    const { naturalWidth: width, naturalHeight: height } = original;
+    const scale = Math.min(1, MAX_SIZE / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    canvas.getContext("2d").drawImage(original, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    return URL.createObjectURL(blob);
+  }
+
   // src/features/prerender.js
   var START_DELAY = 600;
   var watchedTabs = /* @__PURE__ */ new WeakSet();
@@ -1171,12 +1257,12 @@
     afterUpdate("simple-tabs", "prerender", (tabs) => {
       if (watchedTabs.has(tabs) || !findUnusedCard(tabs)) return;
       watchedTabs.add(tabs);
-      const observer = new ResizeObserver(() => {
+      const observer2 = new ResizeObserver(() => {
         if (!tabs.offsetWidth) return;
-        observer.disconnect();
+        observer2.disconnect();
         setTimeout(() => whenIdle(() => prerender(tabs)), START_DELAY);
       });
-      observer.observe(tabs);
+      observer2.observe(tabs);
     });
   }
   var findUnusedCard = (tabs) => tabs._cards?.find((card) => card?.localName === "mass-player-card" && !card.isConnected);
@@ -1393,7 +1479,7 @@
 
   // src/features/search.js
   var TAG4 = "mpc-media-browser";
-  var FEATURE2 = "search";
+  var FEATURE3 = "search";
   var MIN_LENGTH = 3;
   var LIBRARY_DELAY = 300;
   var RESULT_LIMIT = 20;
@@ -1408,7 +1494,7 @@
       };
     });
     const prepared = /* @__PURE__ */ new WeakSet();
-    afterUpdate(TAG4, FEATURE2, (browser) => {
+    afterUpdate(TAG4, FEATURE3, (browser) => {
       if (!prepared.has(browser)) {
         prepared.add(browser);
         searchLibraryWhileTyping(browser);
@@ -1460,7 +1546,7 @@
       onlyLibrary,
       RESULT_LIMIT
     ).catch((error) => {
-      warn(FEATURE2, error);
+      warn(FEATURE3, error);
       return [];
     });
     current.library ??= request(true);
@@ -1623,21 +1709,21 @@
     }
     async #closeSheet(section) {
       const run = ++this.#run;
-      const player = this.#view(PLAYER);
+      const player2 = this.#view(PLAYER);
       const view = this.#view(section);
       if (!view) {
-        setSheet(player, void 0);
+        setSheet(player2, void 0);
         return;
       }
       this.#panel(section).setAttribute("data-moving", "");
-      setSheet(player, "closing");
+      setSheet(player2, "closing");
       setSheet(view, "open");
       forceLayout(view);
       setSheet(view, "closing");
       this.#isClosing = true;
       await wait(CLOSE_DURATION);
       if (run !== this.#run) return;
-      setSheet(player, void 0);
+      setSheet(player2, void 0);
       this.#isClosing = false;
       this.#closingSection = void 0;
       this.#card.requestUpdate();
@@ -1645,7 +1731,7 @@
     async #openSheet(section, { fromPlayer }) {
       const run = ++this.#run;
       const isCurrent = () => run === this.#run;
-      const player = this.#view(PLAYER);
+      const player2 = this.#view(PLAYER);
       const panel = this.#panel(section);
       const view = this.#view(section);
       if (!view) return;
@@ -1658,13 +1744,13 @@
           if (!isCurrent()) return;
         }
         setSheet(view, "open");
-        setSheet(player, "open");
+        setSheet(player2, "open");
         await wait(OPEN_DURATION);
         if (!isCurrent()) return;
       }
       panel.removeAttribute("data-moving");
       setSheet(view, void 0);
-      setSheet(player, "covered");
+      setSheet(player2, "covered");
       this.#measureRepeatedly(view);
     }
     /** Renders the view invisibly first, so that the sheet does not slide up empty. */
@@ -1922,7 +2008,7 @@
   });
 
   // src/features/recommendations.js
-  var FEATURE3 = "recommendations";
+  var FEATURE4 = "recommendations";
   var storageKey = (username) => `mass-player-card-addon-recommendations-${username}`;
   async function getRecommendations(username, entityId, card) {
     const loading2 = loadRecommendations(username, entityId).then((rows) => {
@@ -1931,7 +2017,7 @@
     });
     const stored = readStored(username);
     if (!stored) return loading2;
-    loading2.then((rows) => replaceRecommendations(card._controller.Browser, rows)).catch((error) => warn(FEATURE3, error));
+    loading2.then((rows) => replaceRecommendations(card._controller.Browser, rows)).catch((error) => warn(FEATURE4, error));
     return stored;
   }
   function readStored(username) {
@@ -2057,14 +2143,14 @@
   }
 
   // src/features/volume.js
-  var FEATURE4 = "volume";
+  var FEATURE5 = "volume";
   var REPORT_TIMEOUT = 4e3;
   function installVolume() {
     customElements.whenDefined("ha-control-slider").then(() => {
-      afterUpdate("mpc-player-row", FEATURE4, updateSpeakerVolume);
-      afterUpdate("mpc-players-card", FEATURE4, updateGroupVolume);
+      afterUpdate("mpc-player-row", FEATURE5, updateSpeakerVolume);
+      afterUpdate("mpc-players-card", FEATURE5, updateGroupVolume);
     });
-    afterUpdate("mpc-grouped-player-menu", FEATURE4, openSpeakersInsteadOfMenu);
+    afterUpdate("mpc-grouped-player-menu", FEATURE5, openSpeakersInsteadOfMenu);
   }
   var sliders = /* @__PURE__ */ new WeakMap();
   function createSlider({ id, label, onChange }) {
@@ -2159,7 +2245,7 @@
         volume_level: percent / 100
       });
     } catch (error) {
-      warn(FEATURE4, error);
+      warn(FEATURE5, error);
     }
   }
   function updateGroupVolume(list) {
@@ -2187,7 +2273,7 @@
         try {
           await list.controller?.ActivePlayer?.setActiveGroupVolume(percent);
         } catch (error) {
-          warn(FEATURE4, error);
+          warn(FEATURE5, error);
         }
       }
     });
@@ -2710,6 +2796,7 @@ mpc-section-header {
     installStableStartup();
     installPrerender();
     installCovers();
+    installLocalCovers();
     installGrouping();
     installExternalSource();
     installSpeakerStatus();
