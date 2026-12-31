@@ -1,0 +1,234 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+ha-card {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr) 372px;
+  position: relative;
+  height: 196px;
+  overflow: hidden;
+  color: #fff;
+  background: #1c1c1e;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The blurred cover gives the card its color. */
+.background {
+  position: absolute;
+  inset: -80px;
+  background: center / cover;
+  filter: blur(60px) brightness(0.45) saturate(1.3);
+}
+.cover {
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: rgb(255 255 255 / 0.08) center / cover;
+}
+.cover ha-icon {
+  --mdc-icon-size: 64px;
+  opacity: 0.5;
+}
+.cover:not([data-empty]) ha-icon {
+  display: none;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: 20px 28px;
+}
+.speaker {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+  line-height: 20px;
+  opacity: 0.8;
+}
+.speaker ha-icon {
+  --mdc-icon-size: 18px;
+  display: flex;
+}
+.title,
+.artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title {
+  margin-top: 6px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 40px;
+  letter-spacing: -0.3px;
+}
+.artist {
+  font-size: 19px;
+  line-height: 26px;
+  opacity: 0.8;
+}
+
+.progress {
+  margin-top: auto;
+}
+.progress[hidden] {
+  display: none;
+}
+.bar {
+  height: 6px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 3px;
+}
+.bar::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+}
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  opacity: 0.7;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  padding: 24px 28px 24px 0;
+  cursor: default;
+}
+.buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+button {
+  all: unset;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button ha-icon {
+  --mdc-icon-size: 24px;
+  display: flex;
+}
+.buttons button:not(:first-child, :last-child) {
+  width: 60px;
+  height: 60px;
+  background: rgb(255 255 255 / 0.12);
+}
+.buttons button:not(:first-child, :last-child) ha-icon {
+  --mdc-icon-size: 30px;
+}
+.buttons .play.play {
+  width: 76px;
+  height: 76px;
+  background: var(--primary-color);
+}
+.buttons .play.play ha-icon {
+  --mdc-icon-size: 38px;
+}
+/* Shuffle and repeat */
+button[aria-pressed='false'] {
+  opacity: 0.6;
+}
+button[aria-pressed='true'] {
+  color: var(--primary-color);
+}
+button:active {
+  opacity: 0.7;
+}
+button:disabled {
+  opacity: 0.25;
+  pointer-events: none;
+}
+button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.volume {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.volume button {
+  margin: -8px 0 -8px -10px;
+}
+#volume {
+  flex: 1;
+}
+#volume .value {
+  display: none;
+}
+ha-control-slider {
+  --control-slider-background: #fff;
+  --control-slider-background-opacity: 0.16;
+  --control-slider-border-radius: 14px;
+  --control-slider-color: var(--primary-color);
+  --control-slider-thickness: 28px;
+  height: 28px;
+}
+
+/* Narrow: controls below the title, next to the cover */
+@container (width < 820px) {
+  ha-card {
+    grid-template-rows: auto auto;
+    grid-template-columns: 236px minmax(0, 1fr);
+    height: 236px;
+  }
+  .cover {
+    grid-row: span 2;
+  }
+  .info {
+    padding: 14px 20px 0;
+  }
+  .title {
+    margin-top: 2px;
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .artist {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .progress {
+    margin-top: 8px;
+  }
+  .times {
+    display: none;
+  }
+  .controls {
+    gap: 8px;
+    justify-content: end;
+    padding: 0 20px 14px;
+  }
+  .buttons button:not(:first-child, :last-child) {
+    width: 48px;
+    height: 48px;
+  }
+  .buttons .play.play {
+    width: 60px;
+    height: 60px;
+  }
+}

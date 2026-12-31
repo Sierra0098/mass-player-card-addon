@@ -1,12 +1,13 @@
 import { onHassChange } from '../lib/card.js';
 import { closestAcrossShadow, createElement, hostOf } from '../lib/dom.js';
-import { callService, getState } from '../lib/home-assistant.js';
+import { getState } from '../lib/home-assistant.js';
 import { warn } from '../lib/log.js';
 import { afterUpdate, refresh, whenDefined } from '../lib/patch.js';
+import { averageVolume, muteSpeakers, setSpeakerVolume } from '../lib/volume.js';
+import { createSlider, updateSlider } from '../lib/slider.js';
 import { shownGroup } from './grouping.js';
 
 const FEATURE = 'volume';
-const REPORT_TIMEOUT = 4000;
 
 /**
  * The player controls the volume of the whole group. The list of speakers has a slider for that
@@ -21,69 +22,6 @@ export function installVolume() {
   });
   afterUpdate('mpc-grouped-player-menu', FEATURE, openSpeakersInsteadOfMenu);
 }
-
-const sliders = new WeakMap();
-
-/**
- * Slider with a value next to it. After a change it keeps its own value until the speaker reports
- * it (4 seconds at most), otherwise the handle would jump back.
- */
-function createSlider({ id, label, onChange }) {
-  const slider = createElement('ha-control-slider', {
-    min: 0,
-    max: 100,
-    step: 1,
-    unit: '%',
-    label,
-  });
-  const value = createElement('span', { className: 'value' });
-  const element = createElement('div', { id }, slider, value);
-  let isDragging = false;
-  let requested;
-  let reported = 0;
-  let timer;
-
-  const showValue = (percent, isMuted) => {
-    value.textContent = isMuted ? 'Stumm' : `${Math.round(percent)} %`;
-  };
-  const update = (percent, isMuted) => {
-    reported = percent;
-    if (isDragging) return;
-    if (requested !== undefined) {
-      if (Math.abs(percent - requested) > 1.5) return;
-      requested = undefined;
-      clearTimeout(timer);
-    }
-    slider.value = Math.round(percent);
-    showValue(percent, isMuted);
-  };
-
-  slider.addEventListener('slider-moved', (event) => {
-    event.stopPropagation();
-    isDragging = event.detail.value !== undefined;
-    if (isDragging) showValue(event.detail.value);
-  });
-  slider.addEventListener('value-changed', (event) => {
-    event.stopPropagation();
-    isDragging = false;
-    if (event.detail.value === undefined) return;
-    requested = event.detail.value;
-    slider.value = requested;
-    showValue(requested);
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      requested = undefined;
-      update(reported);
-    }, REPORT_TIMEOUT);
-    onChange(requested);
-  });
-  element.addEventListener('click', (event) => event.stopPropagation());
-
-  sliders.set(element, update);
-  return element;
-}
-
-const updateSlider = (element, percent, isMuted) => sliders.get(element)(percent, isMuted);
 
 function updateSpeakerVolume(row) {
   const entityId = row.player_entity?.entity_id;
@@ -101,7 +39,7 @@ function updateSpeakerVolume(row) {
     slider = createSlider({
       id: 'volume-control',
       label: `Lautstärke ${row.playerName ?? ''}`,
-      onChange: (percent) => setVolume(volumeState(row), percent),
+      onChange: (percent) => setSpeakerVolume(volumeState(row), percent),
     });
     row.shadowRoot.append(slider);
   }
@@ -114,23 +52,6 @@ function volumeState(row) {
   const entityId = row.player_entity.entity_id;
   const speaker = hostOf(row)?.config?.entities?.find((entity) => entity.entity_id === entityId);
   return getState(speaker?.volume_entity_id) ?? getState(entityId);
-}
-
-async function setVolume({ entity_id: entityId, attributes }, percent) {
-  try {
-    if (attributes.is_volume_muted) {
-      await callService('media_player', 'volume_mute', {
-        entity_id: entityId,
-        is_volume_muted: false,
-      });
-    }
-    await callService('media_player', 'volume_set', {
-      entity_id: entityId,
-      volume_level: percent / 100,
-    });
-  } catch (error) {
-    warn(FEATURE, error);
-  }
 }
 
 function updateGroupVolume(list) {
@@ -181,7 +102,7 @@ function controlGroupFromPlayer(prototype) {
     if (!cardToggles.has(this)) cardToggles.set(this, this.onVolumeMuteToggle);
     const group = groupShownIn(this);
     this.onVolumeMuteToggle = group.length
-      ? () => muteGroup(group, !this.player_data.muted)
+      ? () => muteSpeakers(group, !this.player_data.muted)
       : cardToggles.get(this);
     return render.call(this);
   };
@@ -209,31 +130,12 @@ function refreshPlayerVolume(card) {
   if (row) refresh(row);
 }
 
-async function muteGroup(group, isMuted) {
-  try {
-    await callService('media_player', 'volume_mute', {
-      entity_id: group,
-      is_volume_muted: isMuted,
-    });
-  } catch (error) {
-    warn(FEATURE, error);
-  }
-}
-
 async function setGroupVolume(controller, percent) {
   try {
     await controller?.ActivePlayer?.setActiveGroupVolume(percent);
   } catch (error) {
     warn(FEATURE, error);
   }
-}
-
-function averageVolume(group) {
-  const levels = group
-    .map((entityId) => getState(entityId)?.attributes.volume_level)
-    .filter((level) => typeof level === 'number');
-  const total = levels.reduce((sum, level) => sum + level, 0);
-  return levels.length ? (total / levels.length) * 100 : 0;
 }
 
 const redirectedMenus = new WeakSet();

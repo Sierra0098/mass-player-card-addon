@@ -1,3 +1,4 @@
+import { defineMusicBanner } from './cards/music-banner.js';
 import { installActiveSpeaker } from './features/active-speaker.js';
 import { installArtistTracks } from './features/artist-tracks.js';
 import { installCovers } from './features/covers.js';
@@ -61,4 +62,6 @@ if (!addon.version) {
   installArtistTracks();
   installPlayMenu();
   installPlayFromTrack();
+
+  defineMusicBanner();
 }

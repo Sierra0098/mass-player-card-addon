@@ -38,6 +38,12 @@ Die Suche hat Reiter für Titel, Künstler, Alben und so weiter. Sie zeigt zuers
 | :---------------------------------------------------: | :---------------------------------------------------------------: |
 | <img src="images/suche.webp" width="300" alt="Suche"> | <img src="images/kuenstler.webp" width="300" alt="Künstlerseite"> |
 
+### Breiter Player für das Dashboard
+
+![Breiter Player mit Cover, Tasten und Lautstärke](images/banner.webp)
+
+Eine eigene Karte zeigt den Lautsprecher, der gerade spielt, zum Beispiel oben auf einem Tablet. Die Lautstärke gilt für alle verbundenen Lautsprecher. Siehe [Einstellungen](#einstellungen).
+
 Die Bilder zeigen erfundene Musik und das Theme [HA Clean](https://github.com/Sierra0098/ha-clean-theme). Mit einem anderen Theme sehen die Farben entsprechend anders aus.
 
 ## Voraussetzungen
@@ -65,6 +71,18 @@ Alles ist freiwillig.
 ```
 
 **Popup.** Liegt die Karte in einem Popup mit dem Hash `#media-popup`, wählt das Addon bei jedem Öffnen den Lautsprecher, der gerade spielt.
+
+**Breiter Player.** Ein Tipp auf die Karte öffnet `navigation_path`, falls angegeben:
+
+```yaml
+type: custom:music-banner-card
+navigation_path: '#media-popup'
+entities:
+  - entity_id: media_player.kueche
+    name: Küche
+  - entity_id: media_player.bad
+    name: Bad
+```
 
 **Bestimmter Lautsprecher.** Eine Taste im Dashboard kann vorgeben, welcher Lautsprecher beim Öffnen erscheint:
 

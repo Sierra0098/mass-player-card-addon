@@ -9,7 +9,7 @@ const TITLE_SUFFIX = ' und ähnliche Künstler:innen';
 /**
  * Shows the section "Sender" from `media_browser.sections` on the start page of the library too,
  * together with the radio stations that the music service recommends at the moment. Stations of
- * accounts the user may not see are left out.
+ * accounts the user may not see are left out. Without any station there is no tile either.
  */
 export function installStations() {
   afterUpdate('mpc-media-browser', 'stations', (browser) => {
@@ -54,7 +54,8 @@ function addStations(browser, section, sources) {
   if (isOutdated) recents[key] = stations;
   if (favorites?.[key] && !sameItems(favorites[key], stations)) favorites[key] = stations;
 
-  const isTileMissing = !recents.main.some((card) => card.data.section === key);
+  const isTile = (card) => card.data.section === key;
+  const isTileMissing = stations.length > 0 && !recents.main.some(isTile);
   if (isTileMissing) {
     recents.main.unshift({
       title: section.name,
@@ -63,11 +64,22 @@ function addStations(browser, section, sources) {
       data: { type: 'section', subtype: 'recents', section: key },
     });
   }
+  let isTileRemoved = false;
+  if (!stations.length) {
+    for (const page of [recents, favorites]) {
+      const index = page?.main?.findIndex(isTile) ?? -1;
+      if (index < 0) continue;
+      page.main.splice(index, 1);
+      isTileRemoved = true;
+    }
+  }
 
   const { activeSection, activeSubSection } = browser;
-  const isShown =
-    (isTileMissing && activeSubSection === 'main') || (isOutdated && activeSubSection === key);
-  if (activeSection === 'recents' && isShown) browser.setActiveCards();
+  const isPageOutdated =
+    activeSubSection === 'main'
+      ? isTileMissing || isTileRemoved
+      : activeSubSection === key && isOutdated;
+  if (['recents', 'favorites'].includes(activeSection) && isPageOutdated) browser.setActiveCards();
 }
 
 /** Configured stations first. A recommended station of the same name is fresher and replaces it. */
