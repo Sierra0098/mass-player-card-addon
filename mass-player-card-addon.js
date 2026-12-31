@@ -474,6 +474,10 @@
     patchHass();
   }
   var shownState = (entityId, state = getHass().states[entityId]) => stateFilters.reduce((current, filter) => filter(entityId, current), state);
+  function speakerName(card, entityId) {
+    const { name } = card.config.entities.find((entity) => entity.entity_id === entityId) ?? {};
+    return name ?? shownState(entityId)?.attributes.friendly_name ?? entityId;
+  }
   function refreshStates(card) {
     if (card?.isConnected) card.hass = getHass();
   }
@@ -1102,6 +1106,47 @@
       stable = condition() ? stable + POLL_INTERVAL : 0;
       await wait(POLL_INTERVAL);
     }
+  }
+
+  // src/features/grouping-hint.js
+  function installGroupingHint() {
+    afterUpdate("mpc-players-card", "grouping hint", updateHint2);
+  }
+  function updateHint2(list) {
+    const speakers = list.shadowRoot?.querySelector(".list");
+    const { activeEntityId } = list.controller ?? {};
+    if (!speakers || isRegrouping(activeEntityId)) return;
+    const text = describeLimits(hostOf(list), activeEntityId, list.controller.ActivePlayer);
+    let hint = speakers.querySelector(":scope > #grouping-hint");
+    if (!text) {
+      hint?.remove();
+      return;
+    }
+    if (!hint) {
+      hint = createElement("div", { id: "grouping-hint" });
+      const groupVolume = speakers.querySelector(":scope > #group-volume");
+      if (groupVolume) groupVolume.after(hint);
+      else speakers.prepend(hint);
+    }
+    hint.textContent = text;
+  }
+  function describeLimits(card, activeId, player2) {
+    const state = getState(activeId);
+    if (!playsFromOtherApp(state)) return void 0;
+    const group = shownGroup(activeId);
+    const joinable = player2?.canGroupWith ?? [];
+    const speakers = card.config.entities.map((entity) => entity.entity_id);
+    const fixed = speakers.filter((id) => id === group[0] && !isRemovable(id));
+    const excluded = speakers.filter(
+      (id) => joinable.length && id !== activeId && !group.includes(id) && !joinable.includes(id)
+    );
+    const limits = [
+      [fixed, "entfernen"],
+      [excluded, "hinzufügen"]
+    ].filter(([ids]) => ids.length).map(([ids, action]) => `${ids.map((id) => speakerName(card, id)).join(" und ")} ${action}`);
+    if (!limits.length) return void 0;
+    const app = state.attributes.source || "eine andere App";
+    return `Die Musik läuft direkt über ${app}. Solange geht nicht: ${limits.join(", ")}.`;
   }
 
   // src/features/library-loading.js
@@ -2169,14 +2214,14 @@
     showNote(browser, matches.length ? void 0 : "empty");
   }
   function mergeMatches(libraryMatches, onlineMatches, mediaType) {
-    const nameOf2 = (card) => `${card.title}|${card.data.media_artist}`.toLowerCase();
+    const nameOf = (card) => `${card.title}|${card.data.media_artist}`.toLowerCase();
     const idOf2 = (card) => card.data.media_content_id;
     const knownIds = new Set(libraryMatches.map(idOf2));
     const knownNames = new Set(
-      TYPES_COMPARED_BY_NAME.includes(mediaType) ? libraryMatches.map(nameOf2) : []
+      TYPES_COMPARED_BY_NAME.includes(mediaType) ? libraryMatches.map(nameOf) : []
     );
     const additional = onlineMatches.filter(
-      (card) => !knownIds.has(idOf2(card)) && !knownNames.has(nameOf2(card))
+      (card) => !knownIds.has(idOf2(card)) && !knownNames.has(nameOf(card))
     );
     return [...libraryMatches, ...additional];
   }
@@ -2641,7 +2686,7 @@
     let text = group.length ? "Verbunden" : "Bereit";
     if (isPlaying) text = "Läuft";
     if (isPaused) text = "Pausiert";
-    const others = group.filter((id) => id !== entityId).map((id) => nameOf(card, id));
+    const others = group.filter((id) => id !== entityId).map((id) => speakerName(card, id));
     if (others.length) text += ` mit ${others.join(" + ")}`;
     const title = state.attributes.media_title;
     if (title && (isPlaying || isPaused)) text += ` · ${title}`;
@@ -2656,14 +2701,10 @@
       const group = groupOf(state, entityId);
       const members = group.length ? group : [entityId];
       members.forEach((id) => covered.add(id));
-      playing.push(members.map((id) => nameOf(card, id)).join(" + "));
+      playing.push(members.map((id) => speakerName(card, id)).join(" + "));
     }
     const text = playing.length ? `Läuft: ${playing.join(", ")}` : "Gerade läuft nichts";
     setStatus(card, "--playing-text", text, playing.length > 0);
-  }
-  function nameOf(card, entityId) {
-    const { name } = card.config.entities.find((entity) => entity.entity_id === entityId) ?? {};
-    return name ?? shownState(entityId)?.attributes.friendly_name ?? entityId;
   }
   function setStatus(element, property, text, isAccented) {
     element.style.setProperty(property, cssString(text));
@@ -3402,7 +3443,7 @@ img.thumbnail[src^='data:'] {
 `;
 
   // src/styles/players-list.css
-  var players_list_default = "mpc-section-header {\n  display: none !important;\n}\n\n/* Volume of all grouped speakers together, see volume.js */\n#group-volume {\n  position: relative;\n  box-sizing: border-box;\n  margin: 0.15rem 0.15rem 6px;\n  padding: 8px 12px 10px;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 16px;\n}\n#group-volume .group-header {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 8px;\n}\n#group-volume .group-icon {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  color: var(--primary-color);\n  background: color-mix(in srgb, var(--primary-color) 14%, transparent);\n  border-radius: 50%;\n  --mdc-icon-size: 20px;\n}\n#group-volume .group-name {\n  font: inherit !important;\n  cursor: default;\n}\n#group-volume small {\n  display: block;\n  font: 400 12.5px/17px var(--ha-font-family-body);\n  letter-spacing: 0;\n  color: var(--secondary-text-color);\n}\n#group-volume .value {\n  position: absolute;\n  top: 8px;\n  right: 14px;\n  display: flex;\n  align-items: center;\n  height: 40px;\n  color: var(--secondary-text-color);\n  pointer-events: none;\n}\n#group-volume ha-control-slider {\n  --control-slider-color: var(--primary-color);\n  --control-slider-background: var(--primary-color);\n  --control-slider-background-opacity: 0.2;\n  --control-slider-thickness: 28px;\n  --control-slider-border-radius: 14px;\n  width: 100%;\n  height: 28px;\n}\n";
+  var players_list_default = "mpc-section-header {\n  display: none !important;\n}\n\n/* Volume of all grouped speakers together, see volume.js */\n#group-volume {\n  position: relative;\n  box-sizing: border-box;\n  margin: 0.15rem 0.15rem 6px;\n  padding: 8px 12px 10px;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 16px;\n}\n#group-volume .group-header {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 8px;\n}\n#group-volume .group-icon {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  color: var(--primary-color);\n  background: color-mix(in srgb, var(--primary-color) 14%, transparent);\n  border-radius: 50%;\n  --mdc-icon-size: 20px;\n}\n#group-volume .group-name {\n  font: inherit !important;\n  cursor: default;\n}\n#group-volume small {\n  display: block;\n  font: 400 12.5px/17px var(--ha-font-family-body);\n  letter-spacing: 0;\n  color: var(--secondary-text-color);\n}\n#group-volume .value {\n  position: absolute;\n  top: 8px;\n  right: 14px;\n  display: flex;\n  align-items: center;\n  height: 40px;\n  color: var(--secondary-text-color);\n  pointer-events: none;\n}\n#group-volume ha-control-slider {\n  --control-slider-color: var(--primary-color);\n  --control-slider-background: var(--primary-color);\n  --control-slider-background-opacity: 0.2;\n  --control-slider-thickness: 28px;\n  --control-slider-border-radius: 14px;\n  width: 100%;\n  height: 28px;\n}\n\n/* Why some speakers have no button, see grouping-hint.js */\n#grouping-hint {\n  padding: 4px 16px 10px;\n  font: 400 13px/18px var(--ha-font-family-body);\n  text-align: center;\n  text-wrap: balance;\n  color: var(--secondary-text-color);\n}\n";
 
   // src/styles/progress-bar.css
   var progress_bar_default = ".progress {\n  display: flex !important;\n  flex-direction: column-reverse !important;\n  padding: 10px 0 0 !important;\n}\n.progress #time {\n  align-self: center !important;\n}\n.progress #progress-div {\n  align-self: stretch !important;\n  margin-bottom: 0 !important;\n}\n.time-expressive {\n  font-size: 13px !important;\n  font-stretch: 100% !important;\n  line-height: 18px !important;\n  color: var(--secondary-text-color) !important;\n}\n\n/* Plain line instead of the wavy bar: full length below, the remaining part on top of it */\n#progress-bar,\n#progress-handle {\n  opacity: 0 !important;\n}\n#progress-div::before {\n  content: '' !important;\n  position: absolute !important;\n  top: calc(50% - 2px) !important;\n  right: 0 !important;\n  left: 0 !important;\n  height: 5px !important;\n  background: var(--primary-text-color) !important;\n  border-radius: 3px !important;\n}\n.prog-incomplete {\n  --height: 5px !important;\n  top: calc(50% - 2px) !important;\n  background: color-mix(\n    in srgb,\n    var(--primary-text-color) 22%,\n    var(--card-background-color)\n  ) !important;\n  border-radius: 0 3px 3px 0 !important;\n}\n";
@@ -3595,6 +3636,7 @@ mpc-section-header {
     installExternalSource();
     installSpeakerStatus();
     installVolume();
+    installGroupingHint();
     installActiveSpeaker();
     installQueue();
     installQueueEditing();

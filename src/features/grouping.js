@@ -117,7 +117,7 @@ function allowRemovingLeader(prototype) {
 }
 
 /** Removing a leader that plays from another app would stop the music on all speakers. */
-function isRemovable(entityId) {
+export function isRemovable(entityId) {
   const group = shownGroup(entityId);
   const state = getState(entityId);
   const leadsOtherApp =

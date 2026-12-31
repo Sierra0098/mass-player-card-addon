@@ -59,3 +59,12 @@ mpc-section-header {
   width: 100%;
   height: 28px;
 }
+
+/* Why some speakers have no button, see grouping-hint.js */
+#grouping-hint {
+  padding: 4px 16px 10px;
+  font: 400 13px/18px var(--ha-font-family-body);
+  text-align: center;
+  text-wrap: balance;
+  color: var(--secondary-text-color);
+}

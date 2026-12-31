@@ -40,6 +40,12 @@ export function onHassChange(listener) {
 export const shownState = (entityId, state = getHass().states[entityId]) =>
   stateFilters.reduce((current, filter) => filter(entityId, current), state);
 
+/** Name of a speaker as set in the card. */
+export function speakerName(card, entityId) {
+  const { name } = card.config.entities.find((entity) => entity.entity_id === entityId) ?? {};
+  return name ?? shownState(entityId)?.attributes.friendly_name ?? entityId;
+}
+
 /** Hands the current states to the card again, so that changed filters take effect. */
 export function refreshStates(card) {
   if (card?.isConnected) card.hass = getHass();

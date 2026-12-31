@@ -4,6 +4,7 @@ import { installArtistTracks } from './features/artist-tracks.js';
 import { installCovers } from './features/covers.js';
 import { installExternalSource } from './features/external-source.js';
 import { installGrouping } from './features/grouping.js';
+import { installGroupingHint } from './features/grouping-hint.js';
 import { installLibraryLoading } from './features/library-loading.js';
 import { installLibraryPaging } from './features/library-paging.js';
 import { installLibraryTabs } from './features/library-tabs.js';
@@ -44,6 +45,7 @@ if (!addon.version) {
   installExternalSource();
   installSpeakerStatus();
   installVolume();
+  installGroupingHint();
 
   installActiveSpeaker();
   installQueue();

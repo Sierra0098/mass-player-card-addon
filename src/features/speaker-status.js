@@ -1,4 +1,4 @@
-import { onHassChange, shownState } from '../lib/card.js';
+import { onHassChange, shownState, speakerName } from '../lib/card.js';
 import { cssString, hostOf } from '../lib/dom.js';
 import { afterUpdate } from '../lib/patch.js';
 import { groupOf } from '../lib/speakers.js';
@@ -44,7 +44,7 @@ function describeSpeaker(card, entityId, isJoined) {
   if (isPlaying) text = 'Läuft';
   if (isPaused) text = 'Pausiert';
 
-  const others = group.filter((id) => id !== entityId).map((id) => nameOf(card, id));
+  const others = group.filter((id) => id !== entityId).map((id) => speakerName(card, id));
   if (others.length) text += ` mit ${others.join(' + ')}`;
   const title = state.attributes.media_title;
   if (title && (isPlaying || isPaused)) text += ` · ${title}`;
@@ -60,15 +60,10 @@ function updateSummary(card) {
     const group = groupOf(state, entityId);
     const members = group.length ? group : [entityId];
     members.forEach((id) => covered.add(id));
-    playing.push(members.map((id) => nameOf(card, id)).join(' + '));
+    playing.push(members.map((id) => speakerName(card, id)).join(' + '));
   }
   const text = playing.length ? `Läuft: ${playing.join(', ')}` : 'Gerade läuft nichts';
   setStatus(card, '--playing-text', text, playing.length > 0);
-}
-
-function nameOf(card, entityId) {
-  const { name } = card.config.entities.find((entity) => entity.entity_id === entityId) ?? {};
-  return name ?? shownState(entityId)?.attributes.friendly_name ?? entityId;
 }
 
 function setStatus(element, property, text, isAccented) {
