@@ -2155,6 +2155,8 @@
   var FEATURE5 = "volume";
   var REPORT_TIMEOUT = 4e3;
   function installVolume() {
+    whenDefined(["mpc-volume-row", "ha-control-slider"], controlGroupFromPlayer);
+    onHassChange(refreshPlayerVolume);
     customElements.whenDefined("ha-control-slider").then(() => {
       afterUpdate("mpc-player-row", FEATURE5, updateSpeakerVolume);
       afterUpdate("mpc-players-card", FEATURE5, updateGroupVolume);
@@ -2270,21 +2272,13 @@
       rows.prepend(slider);
     }
     slider.querySelector("small").textContent = `${group.length} Lautsprecher`;
-    const levels = group.map((entityId) => getState(entityId)?.attributes.volume_level).filter((level) => typeof level === "number");
-    const total = levels.reduce((sum, level) => sum + level, 0);
-    updateSlider(slider, levels.length ? total / levels.length * 100 : 0);
+    updateSlider(slider, averageVolume(group));
   }
   function createGroupSlider(list) {
     const slider = createSlider({
       id: "group-volume",
       label: "Lautstärke alle zusammen",
-      onChange: async (percent) => {
-        try {
-          await list.controller?.ActivePlayer?.setActiveGroupVolume(percent);
-        } catch (error) {
-          warn(FEATURE5, error);
-        }
-      }
+      onChange: (percent) => setGroupVolume(list.controller, percent)
     });
     const icon = createElement(
       "span",
@@ -2299,6 +2293,60 @@
     );
     slider.prepend(createElement("div", { className: "group-header" }, icon, name));
     return slider;
+  }
+  function controlGroupFromPlayer(prototype) {
+    const { render, renderVolumeBar } = prototype;
+    const cardToggles = /* @__PURE__ */ new WeakMap();
+    const groupSliders = /* @__PURE__ */ new WeakMap();
+    const groupShownIn = (row) => shownGroup(row.entityConfig?.entity_id);
+    prototype.render = function() {
+      if (!cardToggles.has(this)) cardToggles.set(this, this.onVolumeMuteToggle);
+      const group = groupShownIn(this);
+      this.onVolumeMuteToggle = group.length ? () => muteGroup(group, !this.player_data.muted) : cardToggles.get(this);
+      return render.call(this);
+    };
+    prototype.renderVolumeBar = function() {
+      const group = groupShownIn(this);
+      if (!group.length || this.hide.volume) return renderVolumeBar.call(this);
+      if (!groupSliders.has(this)) {
+        const slider2 = createSlider({
+          id: "div-slider",
+          label: "Lautstärke alle zusammen",
+          onChange: (percent) => setGroupVolume(this.controller, percent)
+        });
+        groupSliders.set(this, slider2);
+      }
+      const slider = groupSliders.get(this);
+      updateSlider(slider, averageVolume(group));
+      return slider;
+    };
+  }
+  function refreshPlayerVolume(card) {
+    const player2 = card.shadowRoot?.querySelector("mpc-music-player-card");
+    const row = player2?.shadowRoot?.querySelector("mpc-volume-row");
+    if (row) refresh(row);
+  }
+  async function muteGroup(group, isMuted) {
+    try {
+      await callService("media_player", "volume_mute", {
+        entity_id: group,
+        is_volume_muted: isMuted
+      });
+    } catch (error) {
+      warn(FEATURE5, error);
+    }
+  }
+  async function setGroupVolume(controller, percent) {
+    try {
+      await controller?.ActivePlayer?.setActiveGroupVolume(percent);
+    } catch (error) {
+      warn(FEATURE5, error);
+    }
+  }
+  function averageVolume(group) {
+    const levels = group.map((entityId) => getState(entityId)?.attributes.volume_level).filter((level) => typeof level === "number");
+    const total = levels.reduce((sum, level) => sum + level, 0);
+    return levels.length ? total / levels.length * 100 : 0;
   }
   var redirectedMenus = /* @__PURE__ */ new WeakSet();
   function openSpeakersInsteadOfMenu(menu) {
@@ -2748,7 +2796,7 @@ mpc-section-header {
   var shared_tabs_default = "/* Tab bars of the library, see library-tabs.js. Only the selected tab shows its name. */\n[role='tablist'] {\n  display: none;\n  position: absolute;\n}\n:host([data-tabs]) #library-tabs,\n:host([data-search]) #search-types,\n:host([data-sources]) #playlist-sources {\n  display: flex;\n}\n#library-tabs {\n  top: 12px;\n  right: 48px;\n  left: 0;\n  z-index: 3;\n  gap: 8px;\n}\n:is(#search-types, #playlist-sources) {\n  top: 60px;\n  right: -18px;\n  left: -18px;\n  z-index: 1;\n  gap: 6px;\n  padding: 0 18px;\n  overflow-x: auto;\n  overscroll-behavior-x: contain;\n  scrollbar-width: none;\n}\n:is(#search-types, #playlist-sources)::-webkit-scrollbar {\n  display: none;\n}\n\n[role='tab'] {\n  all: unset;\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  box-sizing: border-box;\n  height: 40px;\n  padding: 0 18px;\n  font: 400 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 20px;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n[role='tab'][aria-selected='true'] {\n  padding: 0 20px;\n  color: #fff;\n  background: var(--primary-color);\n}\n[role='tab']:not([aria-selected='true']) span {\n  display: none;\n}\n[role='tab']:focus-visible {\n  outline: 2px solid var(--primary-color);\n  outline-offset: -2px;\n}\n[role='tab'] ha-svg-icon {\n  --mdc-icon-size: 20px;\n  width: 20px;\n  height: 20px;\n}\n/* Seven types have to fit next to each other. */\n:is(#search-types, #playlist-sources) [role='tab'] {\n  gap: 7px;\n  min-width: 43px;\n  padding: 0 10px;\n}\n:is(#search-types, #playlist-sources) [role='tab'][aria-selected='true'] {\n  padding: 0 15px;\n}\n";
 
   // src/styles/volume-row.css
-  var volume_row_default = "#volume {\n  box-sizing: border-box !important;\n  height: 54px !important;\n  margin: 0 !important;\n  /* Room for the favorite button on the right */\n  padding: 0 58px 0 8px !important;\n  background: var(--card-background-color) !important;\n  border-radius: var(--ha-card-border-radius) !important;\n  box-shadow: var(--ha-card-box-shadow) !important;\n}\n#button-mute {\n  order: -1 !important;\n  margin: 0 6px 0 0 !important;\n}\n.svg.plain {\n  width: 24px !important;\n  height: 24px !important;\n}\n#ticks {\n  display: none !important;\n}\n#div-slider,\n#div-slider #volume-slider {\n  --control-slider-thickness: 28px !important;\n  --control-slider-border-radius: 14px !important;\n  height: 28px !important;\n  border-radius: 14px !important;\n  box-shadow: none !important;\n}\n";
+  var volume_row_default = "#volume {\n  box-sizing: border-box !important;\n  height: 54px !important;\n  margin: 0 !important;\n  /* Room for the favorite button on the right */\n  padding: 0 58px 0 8px !important;\n  background: var(--card-background-color) !important;\n  border-radius: var(--ha-card-border-radius) !important;\n  box-shadow: var(--ha-card-box-shadow) !important;\n}\n#button-mute {\n  order: -1 !important;\n  margin: 0 6px 0 0 !important;\n}\n.svg.plain {\n  width: 24px !important;\n  height: 24px !important;\n}\n#ticks {\n  display: none !important;\n}\n#div-slider,\n#div-slider ha-control-slider {\n  --control-slider-color: var(--primary-color) !important;\n  --control-slider-thickness: 28px !important;\n  --control-slider-border-radius: 14px !important;\n  height: 28px !important;\n  border-radius: 14px !important;\n  box-shadow: none !important;\n}\n#div-slider .value {\n  display: none;\n}\n";
 
   // src/styles.js
   var STYLES = {

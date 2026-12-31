@@ -20,10 +20,14 @@
   display: none !important;
 }
 #div-slider,
-#div-slider #volume-slider {
+#div-slider ha-control-slider {
+  --control-slider-color: var(--primary-color) !important;
   --control-slider-thickness: 28px !important;
   --control-slider-border-radius: 14px !important;
   height: 28px !important;
   border-radius: 14px !important;
   box-shadow: none !important;
+}
+#div-slider .value {
+  display: none;
 }

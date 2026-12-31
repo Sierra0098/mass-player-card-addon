@@ -16,7 +16,7 @@ Farben und Schrift kommen vom Theme statt vom Cover, Cover sind eckig. Unter dem
 
 ### Lautsprecher
 
-Jeder verbundene Lautsprecher hat seine eigene Lautstärke, dazu gibt es einen Regler für alle zusammen. Unter jedem Namen steht, was dort läuft. Koppeln und Entkoppeln zeigt sofort das Ziel, statt mehrere Sekunden zwischen Zwischenständen zu springen. Auch der führende Lautsprecher lässt sich aus der Gruppe nehmen.
+Jeder verbundene Lautsprecher hat seine eigene Lautstärke, dazu gibt es einen Regler für alle zusammen, den auch der Player zeigt. Unter jedem Namen steht, was dort läuft. Koppeln und Entkoppeln zeigt sofort das Ziel, statt mehrere Sekunden zwischen Zwischenständen zu springen. Auch der führende Lautsprecher lässt sich aus der Gruppe nehmen.
 
 |                                      Ohne Addon                                       |                                   Mit Addon                                   |
 | :-----------------------------------------------------------------------------------: | :---------------------------------------------------------------------------: |

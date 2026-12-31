@@ -1,14 +1,20 @@
+import { onHassChange } from '../lib/card.js';
 import { closestAcrossShadow, createElement, hostOf } from '../lib/dom.js';
 import { callService, getState } from '../lib/home-assistant.js';
 import { warn } from '../lib/log.js';
-import { afterUpdate } from '../lib/patch.js';
+import { afterUpdate, refresh, whenDefined } from '../lib/patch.js';
 import { shownGroup } from './grouping.js';
 
 const FEATURE = 'volume';
 const REPORT_TIMEOUT = 4000;
 
-/** Volume in the list of speakers: one slider per grouped speaker and one for all together. */
+/**
+ * The player controls the volume of the whole group. The list of speakers has a slider for that
+ * too, and one per grouped speaker.
+ */
 export function installVolume() {
+  whenDefined(['mpc-volume-row', 'ha-control-slider'], controlGroupFromPlayer);
+  onHassChange(refreshPlayerVolume);
   customElements.whenDefined('ha-control-slider').then(() => {
     afterUpdate('mpc-player-row', FEATURE, updateSpeakerVolume);
     afterUpdate('mpc-players-card', FEATURE, updateGroupVolume);
@@ -140,25 +146,14 @@ function updateGroupVolume(list) {
     rows.prepend(slider);
   }
   slider.querySelector('small').textContent = `${group.length} Lautsprecher`;
-
-  const levels = group
-    .map((entityId) => getState(entityId)?.attributes.volume_level)
-    .filter((level) => typeof level === 'number');
-  const total = levels.reduce((sum, level) => sum + level, 0);
-  updateSlider(slider, levels.length ? (total / levels.length) * 100 : 0);
+  updateSlider(slider, averageVolume(group));
 }
 
 function createGroupSlider(list) {
   const slider = createSlider({
     id: 'group-volume',
     label: 'Lautstärke alle zusammen',
-    onChange: async (percent) => {
-      try {
-        await list.controller?.ActivePlayer?.setActiveGroupVolume(percent);
-      } catch (error) {
-        warn(FEATURE, error);
-      }
-    },
+    onChange: (percent) => setGroupVolume(list.controller, percent),
   });
   const icon = createElement(
     'span',
@@ -173,6 +168,72 @@ function createGroupSlider(list) {
   );
   slider.prepend(createElement('div', { className: 'group-header' }, icon, name));
   return slider;
+}
+
+/** The card only changes the leader, which is not heard in the other rooms. */
+function controlGroupFromPlayer(prototype) {
+  const { render, renderVolumeBar } = prototype;
+  const cardToggles = new WeakMap();
+  const groupSliders = new WeakMap();
+  const groupShownIn = (row) => shownGroup(row.entityConfig?.entity_id);
+
+  prototype.render = function () {
+    if (!cardToggles.has(this)) cardToggles.set(this, this.onVolumeMuteToggle);
+    const group = groupShownIn(this);
+    this.onVolumeMuteToggle = group.length
+      ? () => muteGroup(group, !this.player_data.muted)
+      : cardToggles.get(this);
+    return render.call(this);
+  };
+
+  prototype.renderVolumeBar = function () {
+    const group = groupShownIn(this);
+    if (!group.length || this.hide.volume) return renderVolumeBar.call(this);
+    if (!groupSliders.has(this)) {
+      const slider = createSlider({
+        id: 'div-slider',
+        label: 'Lautstärke alle zusammen',
+        onChange: (percent) => setGroupVolume(this.controller, percent),
+      });
+      groupSliders.set(this, slider);
+    }
+    const slider = groupSliders.get(this);
+    updateSlider(slider, averageVolume(group));
+    return slider;
+  };
+}
+
+function refreshPlayerVolume(card) {
+  const player = card.shadowRoot?.querySelector('mpc-music-player-card');
+  const row = player?.shadowRoot?.querySelector('mpc-volume-row');
+  if (row) refresh(row);
+}
+
+async function muteGroup(group, isMuted) {
+  try {
+    await callService('media_player', 'volume_mute', {
+      entity_id: group,
+      is_volume_muted: isMuted,
+    });
+  } catch (error) {
+    warn(FEATURE, error);
+  }
+}
+
+async function setGroupVolume(controller, percent) {
+  try {
+    await controller?.ActivePlayer?.setActiveGroupVolume(percent);
+  } catch (error) {
+    warn(FEATURE, error);
+  }
+}
+
+function averageVolume(group) {
+  const levels = group
+    .map((entityId) => getState(entityId)?.attributes.volume_level)
+    .filter((level) => typeof level === 'number');
+  const total = levels.reduce((sum, level) => sum + level, 0);
+  return levels.length ? (total / levels.length) * 100 : 0;
 }
 
 const redirectedMenus = new WeakSet();
