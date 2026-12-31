@@ -907,6 +907,7 @@
   var POLL_INTERVAL = 100;
   var SERVICE_TIMEOUT = 2e4;
   var targets = /* @__PURE__ */ new Map();
+  var joinableFor = /* @__PURE__ */ new WeakMap();
   var queue = Promise.resolve();
   var openRequests = 0;
   var isRegrouping = (entityId) => targets.has(entityId);
@@ -914,10 +915,30 @@
   var realGroup = (entityId) => groupOf(getState(entityId), entityId);
   function installGrouping() {
     addStateFilter(showTarget);
+    onCard("grouping", askLeaderForJoinable);
+    afterUpdate("mpc-players-card", "grouping", keepJoinableCurrent);
     whenDefined("mpc-player-row", (prototype) => {
       replaceJoinButton(prototype);
       allowRemovingLeader(prototype);
     });
+  }
+  function askLeaderForJoinable(card) {
+    const player2 = card._controller.ActivePlayer;
+    const { playerCanGroupWith } = player2;
+    player2.playerCanGroupWith = (entityId = player2.activeEntityID) => playerCanGroupWith.call(player2, realGroup(entityId)[0] ?? entityId);
+  }
+  async function keepJoinableCurrent(list) {
+    const { activeEntityId, ActivePlayer: player2 } = list.controller ?? {};
+    if (!activeEntityId || !player2 || targets.size) return;
+    const current = [activeEntityId, ...realGroup(activeEntityId)].join();
+    if (joinableFor.get(list) === current) return;
+    joinableFor.set(list, current);
+    try {
+      await player2.setCanGroupWith();
+      refresh(list);
+    } catch (error) {
+      warn("grouping", error);
+    }
   }
   function showTarget(entityId, state) {
     const target = targets.get(entityId);

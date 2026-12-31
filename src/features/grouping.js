@@ -1,8 +1,8 @@
-import { addStateFilter, refreshStates, shownState } from '../lib/card.js';
+import { addStateFilter, onCard, refreshStates, shownState } from '../lib/card.js';
 import { hostOf, wait } from '../lib/dom.js';
 import { callService, getState } from '../lib/home-assistant.js';
 import { warn } from '../lib/log.js';
-import { refresh, whenDefined } from '../lib/patch.js';
+import { afterUpdate, refresh, whenDefined } from '../lib/patch.js';
 import { groupOf, playsFromMusicAssistant } from '../lib/speakers.js';
 
 const POLL_INTERVAL = 100;
@@ -13,6 +13,9 @@ const SERVICE_TIMEOUT = 20_000;
  * will end up in, `playback` the state to show meanwhile (undefined: the real one).
  */
 const targets = new Map();
+
+/** Speakers list -> selected speaker and group for which it knows the speakers that can join. */
+const joinableFor = new WeakMap();
 
 let queue = Promise.resolve();
 let openRequests = 0;
@@ -31,10 +34,35 @@ const realGroup = (entityId) => groupOf(getState(entityId), entityId);
  */
 export function installGrouping() {
   addStateFilter(showTarget);
+  onCard('grouping', askLeaderForJoinable);
+  afterUpdate('mpc-players-card', 'grouping', keepJoinableCurrent);
   whenDefined('mpc-player-row', (prototype) => {
     replaceJoinButton(prototype);
     allowRemovingLeader(prototype);
   });
+}
+
+/** Music Assistant names the speakers that can join only for the leader of a group. */
+function askLeaderForJoinable(card) {
+  const player = card._controller.ActivePlayer;
+  const { playerCanGroupWith } = player;
+  player.playerCanGroupWith = (entityId = player.activeEntityID) =>
+    playerCanGroupWith.call(player, realGroup(entityId)[0] ?? entityId);
+}
+
+/** The card asks only when another speaker is selected, but the group can also change elsewhere. */
+async function keepJoinableCurrent(list) {
+  const { activeEntityId, ActivePlayer: player } = list.controller ?? {};
+  if (!activeEntityId || !player || targets.size) return;
+  const current = [activeEntityId, ...realGroup(activeEntityId)].join();
+  if (joinableFor.get(list) === current) return;
+  joinableFor.set(list, current);
+  try {
+    await player.setCanGroupWith();
+    refresh(list);
+  } catch (error) {
+    warn('grouping', error);
+  }
 }
 
 function showTarget(entityId, state) {
