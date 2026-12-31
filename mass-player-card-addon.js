@@ -2515,11 +2515,12 @@
     };
   }
   function filterRecommendations(rows) {
+    if (!getSelectedSources()) return rows;
     const services = getAvailableServices().flatMap(({ ids }) => ids);
-    return rows.filter(({ provider }) => !services.includes(provider) || isSelected([provider])).map((row) => ({
-      ...row,
-      items: row.items.filter(({ sources }) => !sources?.length || isSelected(sources))
-    })).filter(({ items }) => items.length);
+    return rows.map((row) => {
+      if (services.includes(row.provider)) return isSelected([row.provider]) ? row : void 0;
+      return { ...row, items: row.items.filter(({ sources }) => isSelected(sources ?? [])) };
+    }).filter((row) => row?.items.length);
   }
   function updateChips(browser) {
     const services = getAvailableServices();
@@ -2703,7 +2704,9 @@
     afterUpdate("mpc-media-browser", "stations", (browser) => {
       const section = browser.config?.sections?.find(({ name }) => name === SECTION_NAME);
       const sources = section && sourcesOf(browser);
-      if (sources && browser.cards?.recents?.main?.length) addStations(browser, section, sources);
+      const { recents } = browser.cards ?? {};
+      const isLoaded = recents?.main?.length || recents && !browser.browserController?._updatingCards;
+      if (sources && isLoaded) addStations(browser, section, sources);
     });
   }
   var knownSources = /* @__PURE__ */ new WeakMap();
@@ -2852,18 +2855,37 @@
           warn("recommendations", error);
           return [];
         });
-        return { ...row, items: items.filter(({ uri }) => uri).map(toRecommendedItem) };
+        const shownItems = items.filter(({ uri }) => uri);
+        return {
+          ...row,
+          items: await Promise.all(
+            shownItems.map(async (item) => toRecommendedItem(item, await loadSourcesOf(item, ask)))
+          )
+        };
       })
     );
   }
-  var toRecommendedItem = (item) => ({
+  var itemSources = /* @__PURE__ */ new Map();
+  async function loadSourcesOf(item, ask) {
+    const idsOf2 = ({ provider_mappings: mappings = [] }) => mappings.map(({ provider_instance: id }) => id);
+    if (item.provider_mappings?.length) return idsOf2(item);
+    const { uri } = item;
+    if (!uri.startsWith("library://")) return [uri.split("://")[0]];
+    if (!itemSources.has(uri)) {
+      const request = ask("music/item_by_uri", { uri }).then(idsOf2);
+      request.catch(() => itemSources.delete(uri));
+      itemSources.set(uri, request);
+    }
+    return itemSources.get(uri).catch(() => []);
+  }
+  var toRecommendedItem = (item, sources) => ({
     item_id: item.item_id,
     name: item.name,
     sort_name: item.sort_name,
     uri: item.uri,
     media_type: item.media_type,
     image: imageOf(item),
-    sources: (item.provider_mappings ?? []).map(({ provider_instance: id }) => id)
+    sources
   });
 
   // src/features/user-account.js

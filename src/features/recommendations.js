@@ -85,18 +85,44 @@ async function loadRecommendations(username, entityId) {
         warn('recommendations', error);
         return [];
       });
-      return { ...row, items: items.filter(({ uri }) => uri).map(toRecommendedItem) };
+      const shownItems = items.filter(({ uri }) => uri);
+      return {
+        ...row,
+        items: await Promise.all(
+          shownItems.map(async (item) => toRecommendedItem(item, await loadSourcesOf(item, ask))),
+        ),
+      };
     }),
   );
 }
 
+const itemSources = new Map();
+
+/**
+ * Ids of the sources an item comes from. Rows such as "Recently played" leave them out for items of
+ * the own library, so ask for each of those once.
+ */
+async function loadSourcesOf(item, ask) {
+  const idsOf = ({ provider_mappings: mappings = [] }) =>
+    mappings.map(({ provider_instance: id }) => id);
+  if (item.provider_mappings?.length) return idsOf(item);
+  const { uri } = item;
+  if (!uri.startsWith('library://')) return [uri.split('://')[0]];
+  if (!itemSources.has(uri)) {
+    const request = ask('music/item_by_uri', { uri }).then(idsOf);
+    request.catch(() => itemSources.delete(uri));
+    itemSources.set(uri, request);
+  }
+  return itemSources.get(uri).catch(() => []);
+}
+
 /** Same shape as the items of the integration. */
-const toRecommendedItem = (item) => ({
+const toRecommendedItem = (item, sources) => ({
   item_id: item.item_id,
   name: item.name,
   sort_name: item.sort_name,
   uri: item.uri,
   media_type: item.media_type,
   image: imageOf(item),
-  sources: (item.provider_mappings ?? []).map(({ provider_instance: id }) => id),
+  sources,
 });

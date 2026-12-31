@@ -15,7 +15,11 @@ export function installStations() {
   afterUpdate('mpc-media-browser', 'stations', (browser) => {
     const section = browser.config?.sections?.find(({ name }) => name === SECTION_NAME);
     const sources = section && sourcesOf(browser);
-    if (sources && browser.cards?.recents?.main?.length) addStations(browser, section, sources);
+    const { recents } = browser.cards ?? {};
+    // An empty page is either still loading, or the selected sources have nothing for it.
+    const isLoaded =
+      recents?.main?.length || (recents && !browser.browserController?._updatingCards);
+    if (sources && isLoaded) addStations(browser, section, sources);
   });
 }
 

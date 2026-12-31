@@ -85,14 +85,14 @@ function filterRequests(hass, card) {
 
 /** Rows of a service, and the matching items of rows that Music Assistant has put together. */
 export function filterRecommendations(rows) {
+  if (!getSelectedSources()) return rows;
   const services = getAvailableServices().flatMap(({ ids }) => ids);
   return rows
-    .filter(({ provider }) => !services.includes(provider) || isSelected([provider]))
-    .map((row) => ({
-      ...row,
-      items: row.items.filter(({ sources }) => !sources?.length || isSelected(sources)),
-    }))
-    .filter(({ items }) => items.length);
+    .map((row) => {
+      if (services.includes(row.provider)) return isSelected([row.provider]) ? row : undefined;
+      return { ...row, items: row.items.filter(({ sources }) => isSelected(sources ?? [])) };
+    })
+    .filter((row) => row?.items.length);
 }
 
 function updateChips(browser) {
