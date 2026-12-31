@@ -8,6 +8,7 @@ import menuButton from './styles/menu-button.css';
 import menuItem from './styles/menu-item.css';
 import musicPlayer from './styles/music-player.css';
 import navbar from './styles/navbar.css';
+import playMenu from './styles/play-menu.css';
 import playerArtwork from './styles/player-artwork.css';
 import playerControls from './styles/player-controls.css';
 import playerRow from './styles/player-row.css';
@@ -24,7 +25,7 @@ import { hostOf } from './lib/dom.js';
 import { onRenderRoot } from './lib/patch.js';
 
 const STYLES = {
-  'mass-player-card': [card],
+  'mass-player-card': [card, playMenu],
   'mpc-navbar-expressive': [navbar],
   'mpc-section-header': [sectionHeader],
   'mpc-menu-button': [menuButton],

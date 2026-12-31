@@ -12,7 +12,9 @@
 .thumbnail {
   border-radius: 0 !important;
 }
+/* Home Assistant puts a plain span behind the row's own button, where no tap reaches it. */
 .menu-button {
+  z-index: 1 !important;
   padding-right: 2px !important;
 }
 .divider {

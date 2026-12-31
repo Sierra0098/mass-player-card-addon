@@ -1259,6 +1259,174 @@
     return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   }
 
+  // src/features/play-from-track.js
+  var MAX_TRACKS = 50;
+  function installPlayFromTrack() {
+    whenDefined("mpc-collection-track-row", (prototype) => {
+      const { playTrackEnqueuePlaylist: playAsCard } = prototype;
+      prototype.playTrackEnqueuePlaylist = async function() {
+        if (this.browserConfig.default_enqueue_option !== "play_now") return playAsCard.call(this);
+        const isArtist = hostOf(this).localName === "mpc-collection-artist-view";
+        const play = isArtist ? playList : playCollection;
+        return play(this).catch((error) => warn("play from track", error));
+      };
+    });
+  }
+  async function playCollection(row) {
+    const { hass, activeEntityId: entityId, collectionURI, track, cardConfig } = row;
+    const queueId = getState(entityId)?.attributes.active_queue;
+    const user = massUserOf(cardConfig);
+    try {
+      if (!queueId) throw new Error("no queue");
+      const { entries } = await hass.callWS({ type: "mass_queue/get_info", entity_id: entityId });
+      const command = {
+        config_entry_id: entries.mass_queue,
+        command: "player_queues/play_media",
+        data: {
+          queue_id: String(queueId),
+          media: collectionURI,
+          option: "replace",
+          start_item: track.media_content_id,
+          ...user && { user }
+        }
+      };
+      await hass.callService("mass_queue", "send_command", command, void 0, false);
+    } catch (error) {
+      warn("play from track", error);
+      await playList(row);
+    }
+  }
+  function playList(row) {
+    const tracks = hostOf(row).tracks ?? [];
+    const start = tracks.indexOf(row.track);
+    const following = start < 0 ? [row.track] : tracks.slice(start, start + MAX_TRACKS);
+    return row.hass.callService("music_assistant", "play_media", {
+      entity_id: row.activeEntityId,
+      media_id: following.map((track) => track.media_content_id),
+      media_type: "track",
+      enqueue: "replace"
+    });
+  }
+
+  // src/features/play-menu.js
+  var PLACES = [
+    "mpc-browser-media-card",
+    "mpc-collection-album-view",
+    "mpc-collection-artist-view",
+    "mpc-collection-playlist-view",
+    "mpc-collection-podcast-view",
+    "mpc-collection-track-row"
+  ];
+  var GROUPS = [
+    {
+      actions: {
+        play: { icon: "mdi:play", label: "Jetzt abspielen" },
+        next: { icon: "mdi:skip-next", label: "Als Nächstes" },
+        add: { icon: "mdi:playlist-plus", label: "Ans Ende der Warteschlange" },
+        radio: { icon: "mdi:radio-tower", label: "Ähnliche Musik (Radio)" }
+      }
+    },
+    {
+      title: "Warteschlange ersetzen",
+      actions: {
+        replace: { icon: "mdi:playlist-play", label: "Sofort abspielen" },
+        replace_next: { icon: "mdi:playlist-remove", label: "Nach diesem Titel" }
+      }
+    },
+    {
+      actions: {
+        remove: { icon: "mdi:delete-outline", label: "Aus der Playlist entfernen" }
+      }
+    }
+  ];
+  function installPlayMenu() {
+    onRenderRoot("mpc-menu-button", (button) => {
+      const place = hostOf(button);
+      if (!PLACES.includes(place?.localName)) return;
+      for (const type of ["pointerdown", "pointerup", "click"]) {
+        button.addEventListener(
+          type,
+          (event) => {
+            event.stopPropagation();
+            event.preventDefault();
+            if (type === "click") openMenu(button, place);
+          },
+          { capture: true }
+        );
+      }
+    });
+  }
+  function openMenu(button, place) {
+    const card = closestAcrossShadow(button, "mass-player-card");
+    const menu = createElement("dialog", { className: "play-menu", autofocus: true });
+    const close = async () => {
+      menu.toggleAttribute("data-closing", true);
+      await Promise.allSettled(menu.getAnimations().map((animation) => animation.finished));
+      menu.close();
+    };
+    const select = (option) => {
+      close();
+      button.dispatchEvent(new CustomEvent("menu-item-selected", { detail: { option } }));
+    };
+    menu.append(createHeader(place, close), ...createGroups(button.items, select));
+    menu.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (event.target === menu && !isInside(menu, event)) close();
+    });
+    menu.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    menu.addEventListener("close", () => menu.remove());
+    card.shadowRoot.append(menu);
+    menu.showModal();
+  }
+  function createHeader(place, close) {
+    const { title, artist } = describe(place);
+    const cover = place.shadowRoot.querySelector("img")?.src;
+    const closeButton = createElement(
+      "button",
+      { className: "play-menu-close", ariaLabel: "Schließen", onclick: close },
+      createElement("ha-icon", { icon: "mdi:close" })
+    );
+    return createElement(
+      "header",
+      {},
+      ...cover ? [createElement("img", { src: cover, alt: "" })] : [],
+      createElement(
+        "div",
+        {},
+        createElement("strong", {}, title),
+        createElement("small", {}, artist)
+      ),
+      closeButton
+    );
+  }
+  function describe({ config, collectionData, track }) {
+    const data = track ?? collectionData ?? config?.data ?? {};
+    return { title: config?.title ?? data.media_title ?? "", artist: data.media_artist ?? "" };
+  }
+  function createGroups(items, select) {
+    const offered = new Map(items.map((item) => [item.option, item]));
+    return GROUPS.flatMap(({ title, actions }) => {
+      const rows = Object.entries(actions).filter(([option]) => offered.has(option)).map(
+        ([option, { icon, label }]) => createElement(
+          "button",
+          { onclick: () => select(option), disabled: !!offered.get(option).disabled },
+          createElement("ha-icon", { icon }),
+          label
+        )
+      );
+      if (!rows.length) return [];
+      const heading = title ? [createElement("h4", {}, title)] : [];
+      return [...heading, createElement("div", { className: "play-menu-group" }, ...rows)];
+    });
+  }
+  function isInside(element, { clientX: x, clientY: y }) {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    return x >= left && x <= right && y >= top && y <= bottom;
+  }
+
   // src/features/prerender.js
   var START_DELAY = 600;
   var watchedTabs = /* @__PURE__ */ new WeakSet();
@@ -1340,6 +1508,42 @@
       if (queueCard.hasAttribute("data-sheet")) return;
       queueCard.shadowRoot.querySelector("lit-virtualizer")?.dispatchEvent(new Event("scroll"));
     }, 150);
+  }
+
+  // src/features/queue-editing.js
+  var SERVICES = {
+    removeQueueItem: "remove_queue_item",
+    MoveQueueItemNext: "move_queue_item_next",
+    MoveQueueItemUp: "move_queue_item_up",
+    MoveQueueItemDown: "move_queue_item_down"
+  };
+  var LOCKED = /already played|lined up next/i;
+  function installQueueEditing() {
+    onCard("queue editing", (card) => {
+      const queue2 = card._controller.Queue;
+      for (const [method, service] of Object.entries(SERVICES)) {
+        queue2.actions[method] = async function(queueItemId) {
+          const data = { entity: this.player_entity, queue_item_id: queueItemId };
+          try {
+            await this.hass.callService("mass_queue", service, data, void 0, false);
+          } catch (error) {
+            warn("queue editing", error);
+            notify(card, error);
+            await queue2.getQueue();
+          }
+        };
+      }
+    });
+  }
+  function notify(card, { message = "" }) {
+    const text = LOCKED.test(message) ? "Der nächste Titel ist schon auf dem Lautsprecher geladen und lässt sich nicht mehr ändern." : `Die Warteschlange ließ sich nicht ändern. ${message}`;
+    card.dispatchEvent(
+      new CustomEvent("hass-notification", {
+        detail: { message: text },
+        bubbles: true,
+        composed: true
+      })
+    );
   }
 
   // src/features/queue-order.js
@@ -2481,7 +2685,7 @@ wa-tab-panel:not([name='music-player']) ~ #navbar {
 `;
 
   // src/styles/collection-track-row.css
-  var collection_track_row_default = ".title {\n  max-width: calc(100% - 36px) !important;\n  overflow: hidden !important;\n  font-style: normal !important;\n  font-variation-settings: normal !important;\n  text-overflow: ellipsis !important;\n  white-space: nowrap !important;\n}\n.title.track.expressive {\n  font-weight: 500 !important;\n}\n.thumbnail {\n  border-radius: 0 !important;\n}\n.menu-button {\n  padding-right: 2px !important;\n}\n.divider {\n  display: none !important;\n}\n";
+  var collection_track_row_default = ".title {\n  max-width: calc(100% - 36px) !important;\n  overflow: hidden !important;\n  font-style: normal !important;\n  font-variation-settings: normal !important;\n  text-overflow: ellipsis !important;\n  white-space: nowrap !important;\n}\n.title.track.expressive {\n  font-weight: 500 !important;\n}\n.thumbnail {\n  border-radius: 0 !important;\n}\n/* Home Assistant puts a plain span behind the row's own button, where no tap reaches it. */\n.menu-button {\n  z-index: 1 !important;\n  padding-right: 2px !important;\n}\n.divider {\n  display: none !important;\n}\n";
 
   // src/styles/collection-view.css
   var collection_view_default = "/* Page of an album, artist, playlist or podcast: small cover, title and play button in one row */\n:host {\n  --view-header-height: 120px !important;\n  --view-header-min-height: 120px !important;\n  --header-expanded-menu-icon-size: 48px !important;\n  --header-collapsed-menu-icon-size: 48px !important;\n  --header-expanded-menu-control-size: 48px !important;\n  --header-collapsed-menu-control-size: 48px !important;\n}\n#container,\n#header,\n#virtualizer,\n#browser-view {\n  background: transparent !important;\n}\n#header {\n  box-sizing: border-box !important;\n  align-items: center !important;\n  gap: 14px !important;\n  padding: 0 6px 0 12px !important;\n}\n#collection-image {\n  position: static !important;\n  flex: none !important;\n  width: 96px !important;\n  height: 96px !important;\n  margin: 0 !important;\n}\n#img-header {\n  border-radius: 0 !important;\n  object-fit: cover !important;\n}\n\n#overview {\n  flex: 1 1 0 !important;\n  justify-items: start !important;\n  width: auto !important;\n  min-width: 0 !important;\n  height: auto !important;\n  margin: 0 58px 0 0 !important;\n  padding: 0 !important;\n  text-align: left !important;\n  container-type: inline-size;\n}\n#title {\n  font: 700 20px/26px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  letter-spacing: -0.4px !important;\n  text-align: left !important;\n  text-transform: none !important;\n  color: var(--primary-text-color) !important;\n}\n#title-text {\n  max-width: 100cqw;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n#collection-info {\n  font-size: 13px !important;\n  text-align: left !important;\n}\n#tracks-length,\n#playlist-duration,\n#playlist-owner,\n#collection-artists,\n#collection-year,\n#collection-description {\n  margin: 0 !important;\n  padding: 0 !important;\n  font: 400 13px/18px var(--ha-font-family-body) !important;\n  font-variation-settings: normal !important;\n  text-align: left !important;\n  text-transform: none !important;\n  color: var(--secondary-text-color) !important;\n}\n#collection-description {\n  display: -webkit-box !important;\n  overflow: hidden !important;\n  -webkit-box-orient: vertical !important;\n  -webkit-line-clamp: 2 !important;\n}\n\n/* Play button: dark circle with a plain icon */\n#enqueue {\n  position: absolute !important;\n  top: 36px !important;\n  right: 6px !important;\n  bottom: auto !important;\n  --md-sys-elevation-level1: none !important;\n  --md-sys-elevation-level2: none !important;\n}\n#enqueue::after {\n  content: '';\n  position: absolute;\n  inset: 0;\n  width: 26px;\n  height: 26px;\n  margin: auto;\n  background: var(--primary-text-color);\n  -webkit-mask: var(--icon-play) center / contain no-repeat;\n  mask: var(--icon-play) center / contain no-repeat;\n  pointer-events: none;\n}\nmpc-menu-button {\n  --menu-button-background-color: var(--card-background-color) !important;\n}\nmpc-menu-button::part(menu-svg) {\n  opacity: 0 !important;\n}\n\n/* The tracks end above the navigation. */\n#container,\n#tracks-container {\n  height: calc(var(--popup-height) - 120px) !important;\n}\n#tracks {\n  height: calc(var(--popup-height) - 240px) !important;\n  padding-bottom: 0 !important;\n}\n#tracks-padding {\n  height: 0 !important;\n}\n\n/* Artists: where the tracks come from, see artist-tracks.js */\n:host([data-popular]) #tracks-length::before {\n  content: 'Beliebt · ';\n}\n:host([data-searching]) #tracks-length {\n  font-size: 0 !important;\n}\n:host([data-searching]) #tracks-length::after {\n  content: 'Titel werden gesucht …';\n  font-size: 13px;\n}\n:host([data-empty]) :is(.loading-indicator, #tracks-length) {\n  display: none !important;\n}\n:host([data-empty]) #tracks::before {\n  content: 'Keine Titel gefunden';\n  display: block;\n  padding: 32px 16px;\n  font: 400 15px/20px var(--ha-font-family-body);\n  text-align: center;\n  color: var(--secondary-text-color);\n}\n";
@@ -2500,6 +2704,9 @@ wa-tab-panel:not([name='music-player']) ~ #navbar {
 
   // src/styles/navbar.css
   var navbar_default = "nav.tabbed.expressive {\n  gap: 0 !important;\n  height: 58px !important;\n  min-height: 0 !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  overflow: hidden !important;\n  border-radius: 29px !important;\n  box-shadow: var(--ha-card-box-shadow) !important;\n}\nnav.tabbed.expressive a.player-tabs {\n  display: flex !important;\n  flex: 1 1 0 !important;\n  flex-direction: column !important;\n  align-items: center !important;\n  justify-content: center !important;\n  gap: 1px !important;\n  width: 25% !important;\n  min-width: 0 !important;\n  height: 58px !important;\n  margin: 0 !important;\n  padding: 0 !important;\n  letter-spacing: 0 !important;\n}\nnav.tabbed.expressive a#tab-music-player {\n  display: var(--player-tab-display, flex) !important;\n}\na.player-tabs .icon-i {\n  width: 26px !important;\n  height: 26px !important;\n}\n#tab-indicator {\n  display: var(--player-tab-display, block) !important;\n  border-radius: 29px !important;\n  box-shadow: none !important;\n}\n\n/* Only the open tab shows its name. While a wide card shows the player, that is the queue. */\n#tab-music-player {\n  --tab-name: 'Player';\n}\n#tab-queue {\n  --tab-name: 'Warteschlange';\n}\n#tab-media-browser {\n  --tab-name: 'Mediathek';\n}\n#tab-players {\n  --tab-name: 'Lautsprecher';\n}\nnav.tabbed.expressive a.player-tabs:has(.icon-i.active),\nnav.tabbed.expressive:has(#tab-music-player .icon-i.active) a#tab-queue {\n  background: var(--active-tab-background, none) !important;\n  border-radius: 29px !important;\n}\nnav.tabbed.expressive a.player-tabs:has(.icon-i.active) {\n  gap: 0 !important;\n}\nnav.tabbed.expressive a.player-tabs:has(.icon-i.active) .icon-i,\nnav.tabbed.expressive a.player-tabs:has(.icon-i.active) .icon-i ha-svg-icon {\n  width: 22px !important;\n  height: 22px !important;\n  --mdc-icon-size: 22px !important;\n}\nnav.tabbed.expressive:has(#tab-music-player .icon-i.active) a#tab-queue::after {\n  --tab-name: var(--default-tab-name, none);\n}\n/* beercss uses ::after for its ripple, so all of that has to be undone. */\nnav.tabbed.expressive a.player-tabs:has(.icon-i.active)::after,\nnav.tabbed.expressive:has(#tab-music-player .icon-i.active) a#tab-queue::after {\n  content: var(--tab-name) !important;\n  position: relative !important;\n  inset: auto !important;\n  z-index: 2;\n  width: auto !important;\n  height: 12px !important;\n  margin: 0 !important;\n  background: none !important;\n  opacity: 1 !important;\n  transition: none !important;\n  font: 500 10px/12px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  white-space: nowrap;\n  color: var(--primary-text-color) !important;\n}\n";
+
+  // src/styles/play-menu.css
+  var play_menu_default = "/* Sheet with everything that can be done with an album, a playlist or a track */\n.play-menu {\n  box-sizing: border-box;\n  width: 100%;\n  max-width: 480px;\n  max-height: 90dvh;\n  margin: auto auto 0;\n  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));\n  overflow: auto;\n  overscroll-behavior: contain;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--primary-background-color);\n  border: none;\n  border-radius: 28px 28px 0 0;\n  outline: none;\n  animation: play-menu-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);\n}\n.play-menu::backdrop {\n  background: rgb(10 10 25 / 42%);\n  animation: play-menu-fade 0.32s;\n}\n.play-menu[data-closing] {\n  animation: play-menu-down 0.2s ease-in forwards;\n}\n.play-menu[data-closing]::backdrop {\n  animation: play-menu-fade-out 0.2s forwards;\n}\n@keyframes play-menu-up {\n  from {\n    transform: translateY(100%);\n  }\n}\n@keyframes play-menu-down {\n  to {\n    transform: translateY(100%);\n  }\n}\n@keyframes play-menu-fade {\n  from {\n    opacity: 0;\n  }\n}\n@keyframes play-menu-fade-out {\n  to {\n    opacity: 0;\n  }\n}\n/* In the middle of a wide screen */\n@media (min-width: 640px) {\n  .play-menu {\n    margin: auto;\n    padding-bottom: 20px;\n    border-radius: 28px;\n    animation-name: play-menu-fade;\n  }\n  .play-menu[data-closing] {\n    animation-name: play-menu-fade-out;\n  }\n}\n\n.play-menu header {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 16px;\n}\n.play-menu header img {\n  flex: none;\n  width: 56px;\n  height: 56px;\n  object-fit: cover;\n}\n.play-menu header div {\n  flex: 1;\n  min-width: 0;\n}\n.play-menu :is(strong, small) {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.play-menu strong {\n  font-size: 17px;\n  font-weight: 600;\n  line-height: 23px;\n}\n.play-menu small {\n  font-size: 14px;\n  font-weight: 400;\n  color: var(--secondary-text-color);\n}\n.play-menu h4 {\n  margin: 16px 0 8px 4px;\n  font: inherit;\n  font-size: 13px;\n  color: var(--secondary-text-color);\n}\n\n.play-menu button {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  color: inherit;\n  font: inherit;\n  letter-spacing: inherit;\n  text-align: left;\n  background: none;\n  border: none;\n  outline-offset: -2px;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.play-menu button:active {\n  background: var(--tinted-color);\n}\n.play-menu button:disabled {\n  opacity: 0.4;\n}\n.play-menu .play-menu-close {\n  flex: none;\n  justify-content: center;\n  width: 40px;\n  height: 40px;\n  padding: 0;\n  background: var(--card-background-color);\n  border-radius: 50%;\n}\n.play-menu-group {\n  overflow: hidden;\n  background: var(--card-background-color);\n  border-radius: 20px;\n}\n.play-menu-group + .play-menu-group {\n  margin-top: 16px;\n}\n.play-menu-group button {\n  width: 100%;\n  height: 50px;\n  padding: 0 18px;\n}\n";
 
   // src/styles/player-artwork.css
   var player_artwork_default = "#carousel.medium {\n  top: 54px !important;\n}\nwa-carousel-item {\n  overflow: visible !important;\n}\nwa-carousel-item img {\n  border-radius: 0 !important;\n}\n";
@@ -2800,7 +3007,7 @@ mpc-section-header {
 
   // src/styles.js
   var STYLES = {
-    "mass-player-card": [card_default],
+    "mass-player-card": [card_default, play_menu_default],
     "mpc-navbar-expressive": [navbar_default],
     "mpc-section-header": [section_header_default],
     "mpc-menu-button": [menu_button_default],
@@ -2860,6 +3067,7 @@ mpc-section-header {
     installVolume();
     installActiveSpeaker();
     installQueue();
+    installQueueEditing();
     installQueueOrder();
     installQueueScroll();
     installSheetNavigation();
@@ -2871,5 +3079,7 @@ mpc-section-header {
     installSearch();
     installStations();
     installArtistTracks();
+    installPlayMenu();
+    installPlayFromTrack();
   }
 })();

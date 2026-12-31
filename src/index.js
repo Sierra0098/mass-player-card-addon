@@ -7,9 +7,12 @@ import { installLibraryLoading } from './features/library-loading.js';
 import { installLibraryPaging } from './features/library-paging.js';
 import { installLibraryTabs } from './features/library-tabs.js';
 import { installLocalCovers } from './features/local-covers.js';
+import { installPlayFromTrack } from './features/play-from-track.js';
+import { installPlayMenu } from './features/play-menu.js';
 import { installPlaylistSources } from './features/playlist-sources.js';
 import { installPrerender } from './features/prerender.js';
 import { installQueue } from './features/queue.js';
+import { installQueueEditing } from './features/queue-editing.js';
 import { installQueueOrder } from './features/queue-order.js';
 import { installQueueScroll } from './features/queue-scroll.js';
 import { installSearch } from './features/search.js';
@@ -43,6 +46,7 @@ if (!addon.version) {
 
   installActiveSpeaker();
   installQueue();
+  installQueueEditing();
   installQueueOrder();
   installQueueScroll();
   installSheetNavigation();
@@ -55,4 +59,6 @@ if (!addon.version) {
   installSearch();
   installStations();
   installArtistTracks();
+  installPlayMenu();
+  installPlayFromTrack();
 }
