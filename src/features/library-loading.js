@@ -1,4 +1,5 @@
 import { onCard } from '../lib/card.js';
+import { wait } from '../lib/dom.js';
 
 const MAX_AGE = 5 * 60_000;
 const PUBLISH_DELAY = 100;
@@ -33,9 +34,28 @@ export const installLibraryLoading = () =>
 
 /** Starts over with an empty library. What a running load still brings is thrown away. */
 export function restartLibrary(card) {
+  card._controller.Browser._items.setValue(emptyItems());
+  loadAgain(card);
+}
+
+/** Loads everything again and resolves when it is there. The old content stays visible until then. */
+export function reloadLibrary(card) {
+  const library = card._controller.Browser;
+  return new Promise((resolve) => {
+    const onUpdate = async ({ detail }) => {
+      if (detail.section !== 'all' || discarded.has(library)) return;
+      card.removeEventListener('cards-updated', onUpdate);
+      while (unpublished.has(library)) await wait(PUBLISH_DELAY / 2);
+      resolve();
+    };
+    card.addEventListener('cards-updated', onUpdate);
+    loadAgain(card);
+  });
+}
+
+function loadAgain(card) {
   const library = card._controller.Browser;
   discarded.add(library);
-  library._items.setValue(emptyItems());
 
   const restart = () => {
     discarded.delete(library);

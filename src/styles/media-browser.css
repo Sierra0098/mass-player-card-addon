@@ -1,18 +1,28 @@
 /* Back, tabs and search share one row at the top of the sheet. */
+:host {
+  --header-height: 60px;
+}
+:host([data-search]) {
+  --header-height: 108px;
+}
+:host([data-sources]) {
+  --header-height: 100px;
+}
+:host([data-search][data-sources]) {
+  --header-height: 148px;
+}
 mpc-section-header {
   display: block;
-  height: 60px;
+  height: var(--header-height);
 }
 .mass-browser.expressive {
-  height: calc(100% - 60px) !important;
+  height: calc(100% - var(--header-height)) !important;
   background: transparent !important;
   border-radius: 0 !important;
 }
-:host(:is([data-search], [data-sources])) mpc-section-header {
-  height: 108px;
-}
-:host(:is([data-search], [data-sources])) .mass-browser.expressive {
-  height: calc(100% - 108px) !important;
+:host([data-filtering]) .mass-browser.expressive {
+  opacity: 0.4;
+  transition: opacity 0.2s;
 }
 
 /* The tabs replace the card's menus and the title of the start page. */
@@ -30,6 +40,11 @@ mpc-section-header {
   text-transform: none !important;
   white-space: nowrap;
   vertical-align: top;
+}
+
+/* The card takes the title from the content, and there is none. */
+:host([data-filtered-out]) #title {
+  visibility: hidden;
 }
 
 #button-back,

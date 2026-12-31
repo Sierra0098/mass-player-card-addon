@@ -1,6 +1,7 @@
 import { callServiceWithResponse, getHass } from '../lib/home-assistant.js';
 import { warn } from '../lib/log.js';
 import { askAsUser, imageOf, loadSources } from '../lib/mass-user.js';
+import { filterRecommendations } from './source-filter.js';
 
 const FEATURE = 'recommendations';
 const storageKey = (username) => `mass-player-card-addon-recommendations-${username}`;
@@ -18,7 +19,7 @@ export async function getRecommendations(username, entityId, card) {
   if (!stored) return loading;
 
   loading
-    .then((rows) => replaceRecommendations(card._controller.Browser, rows))
+    .then((rows) => replaceRecommendations(card._controller.Browser, filterRecommendations(rows)))
     .catch((error) => warn(FEATURE, error));
   return stored;
 }
@@ -77,7 +78,6 @@ async function loadRecommendations(username, entityId) {
     rows.map(async (row) => {
       const sharedRow = sharedRows.get(keyOf(row));
       if (sharedRow) return sharedRow;
-      // The integration reports an empty row as an error.
       const items = await ask('music/recommendations/items', {
         provider: row.provider,
         item_id: row.item_id,
@@ -98,4 +98,5 @@ const toRecommendedItem = (item) => ({
   uri: item.uri,
   media_type: item.media_type,
   image: imageOf(item),
+  sources: (item.provider_mappings ?? []).map(({ provider_instance: id }) => id),
 });

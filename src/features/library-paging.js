@@ -1,7 +1,6 @@
 import { hostOf, wait } from '../lib/dom.js';
 import { warn } from '../lib/log.js';
 import { afterUpdate, onRenderRoot, refresh } from '../lib/patch.js';
-import { ofSelectedSource } from './playlist-sources.js';
 
 const TAG = 'mpc-browser-cards';
 const PAGE_SIZE = 50;
@@ -55,7 +54,7 @@ async function loadIfNeeded(cards) {
     library.items[section][type] = grown;
     const isOpen = () => browser.activeSection === section && browser.activeSubSection === type;
     for (let count = list.length + STEP; isOpen(); count += STEP) {
-      browser.activeCards = ofSelectedSource(browser, grown.slice(0, count));
+      browser.activeCards = grown.slice(0, count);
       if (count >= grown.length) break;
       await wait(STEP_DELAY);
     }

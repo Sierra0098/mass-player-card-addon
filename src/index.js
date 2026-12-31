@@ -9,7 +9,6 @@ import { installLibraryTabs } from './features/library-tabs.js';
 import { installLocalCovers } from './features/local-covers.js';
 import { installPlayFromTrack } from './features/play-from-track.js';
 import { installPlayMenu } from './features/play-menu.js';
-import { installPlaylistSources } from './features/playlist-sources.js';
 import { installPrerender } from './features/prerender.js';
 import { installQueue } from './features/queue.js';
 import { installQueueEditing } from './features/queue-editing.js';
@@ -17,6 +16,7 @@ import { installQueueOrder } from './features/queue-order.js';
 import { installQueueScroll } from './features/queue-scroll.js';
 import { installSearch } from './features/search.js';
 import { installSheetNavigation } from './features/sheet-navigation.js';
+import { installSourceFilter } from './features/source-filter.js';
 import { installSpeakerStatus } from './features/speaker-status.js';
 import { installStableStartup } from './features/stable-startup.js';
 import { installStations } from './features/stations.js';
@@ -52,10 +52,10 @@ if (!addon.version) {
   installSheetNavigation();
 
   installUserAccount();
+  installSourceFilter();
   installLibraryLoading();
   installLibraryPaging();
   installLibraryTabs();
-  installPlaylistSources();
   installSearch();
   installStations();
   installArtistTracks();

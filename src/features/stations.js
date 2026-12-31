@@ -1,6 +1,7 @@
 import { warn } from '../lib/log.js';
 import { loadSources, massUserOf } from '../lib/mass-user.js';
 import { afterUpdate, refresh } from '../lib/patch.js';
+import { isSelected } from '../lib/sources.js';
 
 const SECTION_NAME = 'Sender';
 const TITLE_SUFFIX = ' und ähnliche Künstler:innen';
@@ -40,7 +41,8 @@ function sourcesOf(browser) {
 /** Only ids with the name of an account, such as `apple_music--AbCd1234://…`, belong to one. */
 function isVisible({ media_content_id: id }, sources) {
   const [source] = id.split('://');
-  return !sources.length || !source.includes('--') || sources.includes(source);
+  if (!source.includes('--')) return true;
+  return isSelected([source]) && (!sources.length || sources.includes(source));
 }
 
 function addStations(browser, section, sources) {

@@ -24,7 +24,7 @@ Jeder verbundene Lautsprecher hat seine eigene Lautstärke, dazu gibt es einen R
 
 ### Warteschlange und Mediathek
 
-Beide fahren als Fläche über den Player. Nach Shuffle und Umsortieren zeigt die Warteschlange sofort die Reihenfolge, die wirklich gespielt wird. Ab 640 px Breite steht der Player links, die andere Ansicht rechts. Die Mediathek hat Reiter statt eines Filtermenüs. Sie wird höchstens alle fünf Minuten neu geladen statt bei jedem Öffnen, und Cover kommen in passender Größe. Cover eigener Dateien erscheinen auch über https und unterwegs. Listen laden beim Scrollen weiter, statt nach den ersten 25 Einträgen zu enden. Playlists lassen sich nach Apple Music, Spotify und Music Assistant filtern.
+Beide fahren als Fläche über den Player. Nach Shuffle und Umsortieren zeigt die Warteschlange sofort die Reihenfolge, die wirklich gespielt wird. Ab 640 px Breite steht der Player links, die andere Ansicht rechts. Die Mediathek hat Reiter statt eines Filtermenüs. Sie wird höchstens alle fünf Minuten neu geladen statt bei jedem Öffnen, und Cover kommen in passender Größe. Cover eigener Dateien erscheinen auch über https und unterwegs. Listen laden beim Scrollen weiter, statt nach den ersten 25 Einträgen zu enden. Mediathek und Suche lassen sich auf einen oder mehrere Anbieter eingrenzen. Die Auswahl gilt je Benutzer auf allen Geräten, bis sie geändert wird.
 
 |                             Warteschlange                             |                           Mediathek                           |
 | :-------------------------------------------------------------------: | :-----------------------------------------------------------: |

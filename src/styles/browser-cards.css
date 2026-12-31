@@ -7,12 +7,16 @@ mpc-browser-media-card {
   align-items: start !important;
   justify-content: space-between !important;
   gap: 16px 0 !important;
-  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) + 5px) !important;
+  max-height: calc(
+    var(--mass-player-card-height) - var(--navbar-height) - var(--header-height) + 65px
+  ) !important;
   margin-top: 0 !important;
   padding: 8px 0 16px !important;
 }
-:host(:is([data-search], [data-sources])) .icons {
-  max-height: calc(var(--mass-player-card-height) - var(--navbar-height) - 43px) !important;
+
+/* Placeholders would look as if something were still to come. */
+:host([data-filtered-out]) mpc-browser-media-card {
+  display: none;
 }
 
 /* Note below the list */
@@ -22,10 +26,11 @@ mpc-browser-media-card {
 :host([data-searching]:not([loading])) .icons::after {
   content: 'Weitere Treffer werden gesucht …';
 }
-:host([data-empty]) .icons::after {
+:host(:is([data-empty], [data-filtered-out])) .icons::after {
   content: 'Keine Treffer gefunden';
 }
-:host(:is([data-loading-more], [data-searching]:not([loading]), [data-empty])) .icons::after {
+:host(:is([data-loading-more], [data-searching]:not([loading]), [data-empty], [data-filtered-out]))
+  .icons::after {
   flex: 0 0 100%;
   grid-column: 1 / -1;
   padding: 12px 0;

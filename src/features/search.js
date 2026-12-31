@@ -1,5 +1,6 @@
 import { warn } from '../lib/log.js';
 import { afterUpdate, whenDefined } from '../lib/patch.js';
+import { getSelection } from '../lib/sources.js';
 
 const TAG = 'mpc-media-browser';
 const FEATURE = 'search';
@@ -46,6 +47,7 @@ const searchKey = (browser) =>
     browser.searchTerm,
     browser.searchMediaType,
     browser.searchLibrary,
+    getSelection(),
   ]);
 
 function searchLibraryWhileTyping(browser) {

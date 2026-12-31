@@ -24,12 +24,18 @@ export function loadSources(username, entityId) {
 
 /** Sends a command to Music Assistant on behalf of the user. */
 export async function askAsUser(username, entryId, command, data) {
-  const { result } = await callServiceWithResponse('mass_queue', 'send_command', {
-    config_entry_id: entryId,
-    command,
-    data: { ...data, user: username },
-  });
-  return result;
+  try {
+    const { result } = await callServiceWithResponse('mass_queue', 'send_command', {
+      config_entry_id: entryId,
+      command,
+      data: { ...data, ...(username && { user: username }) },
+    });
+    return result;
+  } catch (error) {
+    // The integration reports an empty list as an error.
+    if (/expected a dictionary/.test(error.message)) return [];
+    throw error;
+  }
 }
 
 /** Address of an item's cover, if the browser can load it without Music Assistant. */
