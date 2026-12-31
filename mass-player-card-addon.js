@@ -1681,6 +1681,7 @@
       prototype.searchMedia = function() {
         return search(this, { online: true });
       };
+      keepResults(prototype);
     });
     const prepared = /* @__PURE__ */ new WeakSet();
     afterUpdate(TAG3, FEATURE3, (browser) => {
@@ -1693,6 +1694,18 @@
         notes.delete(browser);
       }
       showNote(browser, notes.get(browser));
+    });
+  }
+  function keepResults(prototype) {
+    const { get, set } = Object.getOwnPropertyDescriptor(prototype, "cards");
+    Object.defineProperty(prototype, "cards", {
+      configurable: true,
+      get,
+      set(cards) {
+        const results = isSearching(this) && this.activeCards;
+        set.call(this, cards);
+        if (results) this.activeCards = results;
+      }
     });
   }
   var isSearching = (browser) => SEARCH_SECTIONS.includes(browser.activeSection);

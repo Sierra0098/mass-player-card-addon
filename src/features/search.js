@@ -23,6 +23,7 @@ export function installSearch() {
     prototype.searchMedia = function () {
       return search(this, { online: true });
     };
+    keepResults(prototype);
   });
 
   const prepared = new WeakSet();
@@ -36,6 +37,20 @@ export function installSearch() {
       notes.delete(browser);
     }
     showNote(browser, notes.get(browser));
+  });
+}
+
+/** The card clears the results whenever the library behind them has been loaded again. */
+function keepResults(prototype) {
+  const { get, set } = Object.getOwnPropertyDescriptor(prototype, 'cards');
+  Object.defineProperty(prototype, 'cards', {
+    configurable: true,
+    get,
+    set(cards) {
+      const results = isSearching(this) && this.activeCards;
+      set.call(this, cards);
+      if (results) this.activeCards = results;
+    },
   });
 }
 
