@@ -21,6 +21,12 @@ const FEATURE = 'source filter';
 /** Several taps in a row load the library only once. */
 const RELOAD_DELAY = 500;
 
+// mdi:playlist-music
+const ALL = {
+  label: 'Alle',
+  icon: 'M15,6H3V8H15V6M15,10H3V12H15V10M3,16H11V14H3V16M17,6V14.18C16.69,14.07 16.35,14 16,14A3,3 0 0,0 13,17A3,3 0 0,0 16,20A3,3 0 0,0 19,17V8H22V6H17Z',
+};
+
 const REQUESTS = { get_library: getLibraryOfSources, search: searchSources };
 
 let filterRequest;
@@ -91,9 +97,9 @@ export function filterRecommendations(rows) {
 
 function updateChips(browser) {
   const services = getAvailableServices();
-  const isVisible = services.length > 1 && browser.activeSubSection !== 'collection';
+  const isVisible = services.length > 1 && browser.activeSubSection === 'main';
   setPageFlag(browser, 'data-sources', isVisible);
-  setPageFlag(browser, 'data-filtered-out', isVisible && isFilteredOut(browser));
+  setPageFlag(browser, 'data-filtered-out', isFilteredOut(browser));
   if (!isVisible) return;
 
   const selection = getSelection();
@@ -102,8 +108,8 @@ function updateChips(browser) {
     bar = createElement(
       'div',
       { id: 'source-filter', role: 'group', ariaLabel: 'Anbieter' },
-      createChip('Alle', () => select(browser, [])),
-      ...services.map(({ service, label }) => createChip(label, () => toggle(browser, service))),
+      createChip(ALL, () => select(browser, [])),
+      ...services.map((entry) => createChip(entry, () => toggle(browser, entry.service))),
     );
     browser.shadowRoot.append(bar);
   }
@@ -117,10 +123,17 @@ function updateChips(browser) {
 const isFilteredOut = (browser) =>
   !!getSelectedSources() &&
   !isSearching(browser) &&
+  browser.activeSubSection !== 'collection' &&
   !browser.browserController?._updatingCards &&
   browser.activeCards?.length === 0;
 
-const createChip = (label, onclick) => createElement('button', { type: 'button', onclick }, label);
+const createChip = ({ label, icon }, onclick) =>
+  createElement(
+    'button',
+    { type: 'button', ariaLabel: label, title: label, onclick },
+    createElement('ha-svg-icon', { path: icon }),
+    createElement('span', { textContent: label }),
+  );
 
 function toggle(browser, service) {
   const selection = getSelection();

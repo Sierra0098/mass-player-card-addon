@@ -6,10 +6,10 @@
   --header-height: 108px;
 }
 :host([data-sources]) {
-  --header-height: 100px;
+  --header-height: 104px;
 }
 :host([data-search][data-sources]) {
-  --header-height: 148px;
+  --header-height: 152px;
 }
 mpc-section-header {
   display: block;

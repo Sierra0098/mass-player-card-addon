@@ -74,11 +74,11 @@
   padding: 0 15px;
 }
 
-/* Filter by music service, see source-filter.js. Any number of them can be on. */
+/* Filter by music service, see source-filter.js. Only selected services show their name. */
 #source-filter {
   display: none;
   position: absolute;
-  top: calc(var(--header-height) - 40px);
+  top: calc(var(--header-height) - 44px);
   right: -18px;
   left: -18px;
   z-index: 1;
@@ -96,19 +96,33 @@
 }
 #source-filter button {
   all: unset;
+  display: flex;
   flex: none;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
-  height: 32px;
-  padding: 0 14px;
-  font: 400 14px/32px var(--ha-font-family-body);
+  min-width: 43px;
+  height: 36px;
+  padding: 0 10px;
+  font: 400 14px/20px var(--ha-font-family-body);
   letter-spacing: -0.2px;
   color: var(--primary-text-color);
   background: var(--card-background-color);
-  border-radius: 16px;
+  border-radius: 18px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+#source-filter button:not([aria-pressed='true']) span {
+  display: none;
+}
+#source-filter ha-svg-icon {
+  --mdc-icon-size: 20px;
+  width: 20px;
+  height: 20px;
+}
 #source-filter button[aria-pressed='true'] {
+  padding: 0 14px;
   background: var(--tinted-color);
 }
 #source-filter button:focus-visible {
