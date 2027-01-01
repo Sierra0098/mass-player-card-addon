@@ -1,7 +1,8 @@
 import { closestAcrossShadow, createElement, hostOf } from '../lib/dom.js';
 import { onRenderRoot } from '../lib/patch.js';
 
-const PLACES = [
+/** Elements of the library with something to play. */
+export const PLACES = [
   'mpc-browser-media-card',
   'mpc-collection-album-view',
   'mpc-collection-artist-view',
@@ -104,7 +105,7 @@ function createHeader(place, close) {
 }
 
 /** Tiles, pages and rows keep their title and artist in different places. */
-function describe({ config, collectionData, track }) {
+export function describe({ config, collectionData, track }) {
   const data = track ?? collectionData ?? config?.data ?? {};
   return { title: config?.title ?? data.media_title ?? '', artist: data.media_artist ?? '' };
 }

@@ -1,0 +1,90 @@
+/* What is about to play, above the tabs. See start-notice.js */
+.start-notice {
+  position: absolute;
+  right: 0;
+  bottom: 78px;
+  left: 0;
+  z-index: 9;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 8px 18px 8px 8px;
+  overflow: hidden;
+  font: 400 13px/18px var(--ha-font-family-body);
+  color: var(--primary-text-color);
+  background: var(--tinted-color);
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+  animation: start-notice-in 0.24s ease-out;
+}
+:host([data-wide]) .start-notice {
+  left: calc(50% + 18px);
+}
+.start-notice[data-closing] {
+  animation: start-notice-out 0.2s ease-in forwards;
+}
+.start-notice img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+}
+.start-notice div {
+  flex: 1;
+  min-width: 0;
+}
+.start-notice div:first-child {
+  padding-left: 12px;
+}
+.start-notice :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start-notice strong {
+  font: 600 15px/20px var(--ha-font-family-body);
+  letter-spacing: -0.2px;
+}
+.start-notice small {
+  font-size: inherit;
+  color: var(--secondary-text-color);
+}
+
+.start-notice-progress {
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--primary-color);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: start-notice-spin 0.8s linear infinite;
+}
+.start-notice[data-result] .start-notice-progress {
+  border: none;
+  border-radius: 0;
+  animation: none;
+}
+.start-notice[data-result='done'] .start-notice-progress {
+  background: var(--primary-color);
+  mask: var(--icon-check) center / contain no-repeat;
+}
+
+@keyframes start-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes start-notice-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes start-notice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

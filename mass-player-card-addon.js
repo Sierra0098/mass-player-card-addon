@@ -2759,6 +2759,136 @@
     };
   }
 
+  // src/features/start-notice.js
+  var START_TIMEOUT = 3e4;
+  var SAME_TRACK_DELAY = 4e3;
+  var RESULT_DURATION = 1800;
+  var QUEUE_OPTIONS = ["add", "next", "replace_next"];
+  var notices = /* @__PURE__ */ new WeakMap();
+  var lastTapped = /* @__PURE__ */ new WeakMap();
+  function installStartNotice() {
+    addHassFilter(watchServices);
+    onHassChange((card) => notices.get(card)?.check());
+    onCard("start notice", (card) => {
+      card.shadowRoot.addEventListener("click", (event) => rememberTapped(card, event), {
+        capture: true
+      });
+      const { Browser: library, Queue: queue2 } = card._controller;
+      for (const controller of [library, queue2]) {
+        controller.hass = watchServices(controller.hass, card);
+        controller.actions.hass = controller.hass;
+      }
+    });
+  }
+  function watchServices(hass, card) {
+    if (hass.hasStartNotice) return hass;
+    return {
+      ...hass,
+      hasStartNotice: true,
+      callService: (domain, service, data, ...rest) => {
+        const request = hass.callService(domain, service, data, ...rest);
+        const item = describeStart(card, service, data);
+        if (item) new StartNotice(card, item, request);
+        return request;
+      }
+    };
+  }
+  function describeStart(card, service, data) {
+    if (service === "play_queue_item") {
+      const { queue: queue2 } = card._controller.Queue;
+      const item = queue2?.find(({ queue_item_id: id }) => id === data.queue_item_id);
+      return { title: item?.media_title, cover: item?.media_image };
+    }
+    if (service === "play_media") {
+      return { ...lastTapped.get(card), isQueued: QUEUE_OPTIONS.includes(data.enqueue) };
+    }
+    const isPlayCommand = service === "send_command" && data.command === "player_queues/play_media";
+    return isPlayCommand ? { ...lastTapped.get(card) } : void 0;
+  }
+  function rememberTapped(card, event) {
+    const place = event.composedPath().find(({ localName }) => PLACES.includes(localName));
+    if (!place) return;
+    const { title } = describe(place);
+    lastTapped.set(card, { title, cover: place.shadowRoot.querySelector("img")?.src });
+  }
+  var StartNotice = class {
+    #card;
+    #entityId;
+    #isQueued;
+    #before;
+    #isStarted = false;
+    #element;
+    #text = createElement("small");
+    #timers = [];
+    constructor(card, { title = "Musik", cover, isQueued }, request) {
+      this.#card = card;
+      this.#entityId = card._controller.activeEntityId;
+      this.#isQueued = isQueued;
+      this.#before = getState(this.#entityId);
+      this.#element = createElement(
+        "div",
+        { className: "start-notice", role: "status" },
+        ...cover ? [createElement("img", { src: cover, alt: "" })] : [],
+        createElement("div", {}, createElement("strong", {}, title), this.#text),
+        createElement("span", { className: "start-notice-progress" })
+      );
+      this.#text.textContent = isQueued ? "Wird hinzugefügt …" : `Startet auf ${this.#speakers()} …`;
+      notices.get(card)?.remove();
+      notices.set(card, this);
+      card.shadowRoot.querySelector("ha-card").append(this.#element);
+      this.#after(START_TIMEOUT, () => this.#finish("Der Lautsprecher antwortet nicht", "failed"));
+      request.then(
+        () => this.#onAnswer(),
+        () => this.#finish("Das hat nicht geklappt", "failed")
+      );
+    }
+    /** Ends the notice as soon as the speaker plays something new. */
+    check() {
+      if (this.#isQueued || this.#element.dataset.result) return;
+      const { state, attributes } = getState(this.#entityId) ?? {};
+      if (state !== "playing") return;
+      const { state: previousState, attributes: previous } = this.#before ?? {};
+      const isNew = previousState !== "playing" || attributes.media_title !== previous.media_title || attributes.media_content_id !== previous.media_content_id;
+      if (isNew || this.#isStarted) {
+        this.#finish(`Läuft auf ${this.#speakers()}`, "done");
+      }
+    }
+    remove() {
+      this.#timers.forEach(clearTimeout);
+      this.#element.remove();
+      if (notices.get(this.#card) === this) notices.delete(this.#card);
+    }
+    #onAnswer() {
+      if (this.#isQueued) {
+        this.#finish("In der Warteschlange", "done");
+        return;
+      }
+      this.#after(SAME_TRACK_DELAY, () => {
+        this.#isStarted = true;
+        this.check();
+      });
+    }
+    #finish(text, result) {
+      if (this.#element.dataset.result) return;
+      this.#text.textContent = text;
+      this.#element.dataset.result = result;
+      this.#after(RESULT_DURATION, async () => {
+        this.#element.toggleAttribute("data-closing", true);
+        const animations = this.#element.getAnimations().map((animation) => animation.finished);
+        await Promise.allSettled(animations);
+        this.remove();
+      });
+    }
+    #after(delay, callback) {
+      this.#timers.push(setTimeout(callback, delay));
+    }
+    #speakers() {
+      const name = speakerName(this.#card, this.#entityId);
+      const others = shownGroup(this.#entityId).length - 1;
+      return others > 0 ? `${name} +${others}` : name;
+    }
+  };
+
   // src/features/stations.js
   var SECTION_NAME = "Sender";
   var TITLE_SUFFIX = " und ähnliche Künstler:innen";
@@ -3570,6 +3700,9 @@ mpc-section-header {
   // src/styles/shared-sheet.css
   var shared_sheet_default = "/* Queue, library and speakers: a dark sheet across the full width that slides over the player.\n   Only transform and opacity change, so that the movement stays smooth. */\n:host {\n  --sheet-offset: translate3d(0, calc(var(--popup-height) + 12px), 0);\n  display: block !important;\n  position: relative !important;\n  isolation: isolate !important;\n  height: var(--popup-height) !important;\n}\n:host::before {\n  content: '';\n  position: absolute;\n  inset: 0 -18px -10px;\n  z-index: -1;\n  background: var(--primary-background-color);\n  border-radius: 24px 24px 0 0;\n  pointer-events: none;\n}\n:host([data-wide])::before {\n  border-radius: 24px 0 0;\n}\n\n/* The list ends above the navigation. */\n.list.expressive {\n  box-sizing: border-box !important;\n  height: calc(100% - 68px) !important;\n  margin-top: 8px !important;\n  padding: 0 !important;\n  background: transparent !important;\n  border-radius: 0 !important;\n}\n\n:host([data-sheet='preparing']) {\n  opacity: 0 !important;\n  pointer-events: none !important;\n}\n:host([data-sheet='closing']) {\n  pointer-events: none !important;\n}\n:host(:is([data-sheet='below'], [data-sheet='closing']))::before,\n:host(:is([data-sheet='below'], [data-sheet='closing']))\n  :is(.list, .mass-browser, [role='tablist']) {\n  transform: var(--sheet-offset);\n  will-change: transform;\n}\n:host([data-sheet='open'])::before,\n:host([data-sheet='open']) :is(.list, .mass-browser, [role='tablist']) {\n  transform: translate3d(0, 0, 0);\n  transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1);\n  will-change: transform;\n}\n:host([data-sheet='closing'])::before,\n:host([data-sheet='closing']) :is(.list, .mass-browser, [role='tablist']) {\n  transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);\n}\n\n:host(:is([data-sheet='below'], [data-sheet='closing'])) mpc-section-header {\n  opacity: 0;\n}\n:host([data-sheet='closing']) mpc-section-header {\n  transition: opacity 0.14s linear;\n}\n:host([data-sheet='open']) mpc-section-header {\n  transition: opacity 0.2s linear 0.12s;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  :host([data-sheet])::before,\n  :host([data-sheet]) :is(.list, .mass-browser, [role='tablist']) {\n    transition: none !important;\n  }\n}\n";
 
+  // src/styles/start-notice.css
+  var start_notice_default = "/* What is about to play, above the tabs. See start-notice.js */\n.start-notice {\n  position: absolute;\n  right: 0;\n  bottom: 78px;\n  left: 0;\n  z-index: 9;\n  display: flex;\n  gap: 12px;\n  align-items: center;\n  box-sizing: border-box;\n  padding: 8px 18px 8px 8px;\n  overflow: hidden;\n  font: 400 13px/18px var(--ha-font-family-body);\n  color: var(--primary-text-color);\n  background: var(--tinted-color);\n  border-radius: 20px;\n  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);\n  animation: start-notice-in 0.24s ease-out;\n}\n:host([data-wide]) .start-notice {\n  left: calc(50% + 18px);\n}\n.start-notice[data-closing] {\n  animation: start-notice-out 0.2s ease-in forwards;\n}\n.start-notice img {\n  width: 48px;\n  height: 48px;\n  object-fit: cover;\n}\n.start-notice div {\n  flex: 1;\n  min-width: 0;\n}\n.start-notice div:first-child {\n  padding-left: 12px;\n}\n.start-notice :is(strong, small) {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n.start-notice strong {\n  font: 600 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n}\n.start-notice small {\n  font-size: inherit;\n  color: var(--secondary-text-color);\n}\n\n.start-notice-progress {\n  flex: none;\n  box-sizing: border-box;\n  width: 24px;\n  height: 24px;\n  border: 3px solid var(--primary-color);\n  border-right-color: transparent;\n  border-radius: 50%;\n  animation: start-notice-spin 0.8s linear infinite;\n}\n.start-notice[data-result] .start-notice-progress {\n  border: none;\n  border-radius: 0;\n  animation: none;\n}\n.start-notice[data-result='done'] .start-notice-progress {\n  background: var(--primary-color);\n  mask: var(--icon-check) center / contain no-repeat;\n}\n\n@keyframes start-notice-in {\n  from {\n    opacity: 0;\n    transform: translateY(12px);\n  }\n}\n@keyframes start-notice-out {\n  to {\n    opacity: 0;\n    transform: translateY(12px);\n  }\n}\n@keyframes start-notice-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n";
+
   // src/styles/shared-tabs.css
   var shared_tabs_default = "/* Tab bars of the library, see library-tabs.js. Only the selected tab shows its name. */\n[role='tablist'] {\n  display: none;\n  position: absolute;\n}\n:host([data-tabs]) #library-tabs,\n:host([data-search]) #search-types {\n  display: flex;\n}\n#library-tabs {\n  top: 12px;\n  right: 48px;\n  left: 0;\n  z-index: 3;\n  gap: 8px;\n}\n#search-types {\n  top: 60px;\n  right: -18px;\n  left: -18px;\n  z-index: 1;\n  gap: 6px;\n  padding: 0 18px;\n  overflow-x: auto;\n  overscroll-behavior-x: contain;\n  scrollbar-width: none;\n}\n#search-types::-webkit-scrollbar {\n  display: none;\n}\n\n[role='tab'] {\n  all: unset;\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  gap: 8px;\n  box-sizing: border-box;\n  height: 40px;\n  padding: 0 18px;\n  font: 400 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 20px;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n[role='tab'][aria-selected='true'] {\n  padding: 0 20px;\n  color: #fff;\n  background: var(--primary-color);\n}\n[role='tab']:not([aria-selected='true']) span {\n  display: none;\n}\n[role='tab']:focus-visible {\n  outline: 2px solid var(--primary-color);\n  outline-offset: -2px;\n}\n[role='tab'] ha-svg-icon {\n  --mdc-icon-size: 20px;\n  width: 20px;\n  height: 20px;\n}\n/* Seven types have to fit next to each other. */\n#search-types [role='tab'] {\n  gap: 7px;\n  min-width: 43px;\n  padding: 0 10px;\n}\n#search-types [role='tab'][aria-selected='true'] {\n  padding: 0 15px;\n}\n\n/* Filter by music service, see source-filter.js. Only selected services show their name. */\n#source-filter {\n  display: none;\n  position: absolute;\n  top: calc(var(--header-height) - 44px);\n  right: -18px;\n  left: -18px;\n  z-index: 1;\n  gap: 6px;\n  padding: 0 18px;\n  overflow-x: auto;\n  overscroll-behavior-x: contain;\n  scrollbar-width: none;\n}\n:host([data-sources]) #source-filter {\n  display: flex;\n}\n#source-filter::-webkit-scrollbar {\n  display: none;\n}\n#source-filter button {\n  all: unset;\n  display: flex;\n  flex: none;\n  gap: 7px;\n  align-items: center;\n  justify-content: center;\n  box-sizing: border-box;\n  min-width: 43px;\n  height: 36px;\n  padding: 0 10px;\n  font: 400 14px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 18px;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n#source-filter button:not([aria-pressed='true']) span {\n  display: none;\n}\n#source-filter ha-svg-icon {\n  --mdc-icon-size: 20px;\n  width: 20px;\n  height: 20px;\n}\n#source-filter button[aria-pressed='true'] {\n  padding: 0 14px;\n  background: var(--tinted-color);\n}\n#source-filter button:focus-visible {\n  outline: 2px solid var(--primary-color);\n  outline-offset: -2px;\n}\n";
 
@@ -3578,7 +3711,7 @@ mpc-section-header {
 
   // src/styles.js
   var STYLES = {
-    "mass-player-card": [card_default, play_menu_default],
+    "mass-player-card": [card_default, play_menu_default, start_notice_default],
     "mpc-navbar-expressive": [navbar_default],
     "mpc-section-header": [section_header_default],
     "mpc-menu-button": [menu_button_default],
@@ -3635,6 +3768,7 @@ mpc-section-header {
     installGrouping();
     installExternalSource();
     installSpeakerStatus();
+    installStartNotice();
     installVolume();
     installGroupingHint();
     installActiveSpeaker();

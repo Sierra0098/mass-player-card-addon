@@ -21,6 +21,7 @@ import { installSheetNavigation } from './features/sheet-navigation.js';
 import { installSourceFilter } from './features/source-filter.js';
 import { installSpeakerStatus } from './features/speaker-status.js';
 import { installStableStartup } from './features/stable-startup.js';
+import { installStartNotice } from './features/start-notice.js';
 import { installStations } from './features/stations.js';
 import { installThemeColors } from './features/theme-colors.js';
 import { installUserAccount } from './features/user-account.js';
@@ -44,6 +45,7 @@ if (!addon.version) {
   installGrouping();
   installExternalSource();
   installSpeakerStatus();
+  installStartNotice();
   installVolume();
   installGroupingHint();
 

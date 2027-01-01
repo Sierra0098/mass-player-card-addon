@@ -19,13 +19,14 @@ import queue from './styles/queue.css';
 import sectionHeader from './styles/section-header.css';
 import row from './styles/shared-row.css';
 import sheet from './styles/shared-sheet.css';
+import startNotice from './styles/start-notice.css';
 import tabs from './styles/shared-tabs.css';
 import volumeRow from './styles/volume-row.css';
 import { hostOf } from './lib/dom.js';
 import { onRenderRoot } from './lib/patch.js';
 
 const STYLES = {
-  'mass-player-card': [card, playMenu],
+  'mass-player-card': [card, playMenu, startNotice],
   'mpc-navbar-expressive': [navbar],
   'mpc-section-header': [sectionHeader],
   'mpc-menu-button': [menuButton],
