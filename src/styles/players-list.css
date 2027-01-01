@@ -77,12 +77,12 @@ mpc-section-header {
 }
 #light-sync .light {
   display: flex;
-  gap: 16px;
+  gap: 19px;
   align-items: center;
   box-sizing: border-box;
   min-height: 56px;
   margin: 0.15rem 0.15rem 6px;
-  padding: 8px 4px 8px 6px;
+  padding: 6px 4px 6px 6px;
   font: 500 15px/20px var(--ha-font-family-body);
   letter-spacing: -0.2px;
   color: var(--primary-text-color);
@@ -96,8 +96,8 @@ mpc-section-header {
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   color: var(--primary-color);
   background: color-mix(in srgb, var(--primary-color) 14%, transparent);
   --mdc-icon-size: 22px;
