@@ -8,6 +8,7 @@ import { installGroupingHint } from './features/grouping-hint.js';
 import { installLibraryLoading } from './features/library-loading.js';
 import { installLibraryPaging } from './features/library-paging.js';
 import { installLibraryTabs } from './features/library-tabs.js';
+import { installLightSync } from './features/light-sync.js';
 import { installLocalCovers } from './features/local-covers.js';
 import { installPlayFromTrack } from './features/play-from-track.js';
 import { installPlayMenu } from './features/play-menu.js';
@@ -22,6 +23,7 @@ import { installSourceFilter } from './features/source-filter.js';
 import { installSpeakerStatus } from './features/speaker-status.js';
 import { installStableStartup } from './features/stable-startup.js';
 import { installStartNotice } from './features/start-notice.js';
+import { installStartScreen } from './features/start-screen.js';
 import { installStations } from './features/stations.js';
 import { installThemeColors } from './features/theme-colors.js';
 import { installUserAccount } from './features/user-account.js';
@@ -48,6 +50,7 @@ if (!addon.version) {
   installStartNotice();
   installVolume();
   installGroupingHint();
+  installLightSync();
 
   installActiveSpeaker();
   installQueue();
@@ -67,5 +70,6 @@ if (!addon.version) {
   installPlayMenu();
   installPlayFromTrack();
 
+  installStartScreen();
   defineMusicBanner();
 }

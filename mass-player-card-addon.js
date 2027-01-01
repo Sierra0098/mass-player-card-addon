@@ -340,7 +340,7 @@
         createElement("div", { className: "volume" }, parts.mute, parts.volume)
       );
       controls.addEventListener("click", (event) => event.stopPropagation());
-      const card = createElement(
+      const card2 = createElement(
         "ha-card",
         { onclick: () => this.#open() },
         parts.background,
@@ -357,7 +357,7 @@
       );
       this.attachShadow({ mode: "open" }).append(
         createElement("style", { textContent: music_banner_default }),
-        card
+        card2
       );
       return parts;
     }
@@ -454,9 +454,9 @@
   var hassFilters = [];
   var hassListeners = [];
   var hassPatched = false;
-  var onCard = (feature, setUp) => onRenderRoot(CARD, (card) => {
+  var onCard = (feature, setUp) => onRenderRoot(CARD, (card2) => {
     try {
-      setUp(card);
+      setUp(card2);
     } catch (error) {
       warn(feature, error);
     }
@@ -474,12 +474,12 @@
     patchHass();
   }
   var shownState = (entityId, state = getHass().states[entityId]) => stateFilters.reduce((current, filter) => filter(entityId, current), state);
-  function speakerName(card, entityId) {
-    const { name } = card.config.entities.find((entity) => entity.entity_id === entityId) ?? {};
+  function speakerName(card2, entityId) {
+    const { name } = card2.config.entities.find((entity) => entity.entity_id === entityId) ?? {};
     return name ?? shownState(entityId)?.attributes.friendly_name ?? entityId;
   }
-  function refreshStates(card) {
-    if (card?.isConnected) card.hass = getHass();
+  function refreshStates(card2) {
+    if (card2?.isConnected) card2.hass = getHass();
   }
   function patchHass() {
     if (hassPatched) return;
@@ -505,17 +505,17 @@
         }
       });
     });
-    onRenderRoot(CARD, (card) => queueMicrotask(() => refreshStates(card)));
+    onRenderRoot(CARD, (card2) => queueMicrotask(() => refreshStates(card2)));
   }
-  function applyFilters(card, hass) {
+  function applyFilters(card2, hass) {
     const changed = {};
-    for (const { entity_id: entityId } of card.config?.entities ?? []) {
+    for (const { entity_id: entityId } of card2.config?.entities ?? []) {
       const state = hass.states[entityId];
       const shown = shownState(entityId, state);
       if (shown !== state) changed[entityId] = shown;
     }
     const shownHass = Object.keys(changed).length ? { ...hass, states: { ...hass.states, ...changed } } : hass;
-    return hassFilters.reduce((current, filter) => filter(current, card), shownHass);
+    return hassFilters.reduce((current, filter) => filter(current, card2), shownHass);
   }
 
   // src/features/active-speaker.js
@@ -524,11 +524,11 @@
   var OPEN_TAB_KEY = "mass-player-card-addon-tab";
   var currentCard;
   function installActiveSpeaker() {
-    onCard("active speaker", (card) => {
-      currentCard = card;
-      rememberSelectedSpeaker(card);
-      selectSpeaker(card);
-      rememberOpenTab(card);
+    onCard("active speaker", (card2) => {
+      currentCard = card2;
+      rememberSelectedSpeaker(card2);
+      selectSpeaker(card2);
+      rememberOpenTab(card2);
     });
     window.addEventListener("location-changed", () => {
       if (location.hash === POPUP_HASH && currentCard?.isConnected) selectSpeaker(currentCard);
@@ -538,9 +538,9 @@
     }
     forgetTabWhenClosed();
   }
-  function selectSpeaker(card) {
+  function selectSpeaker(card2) {
     const { states } = getHass();
-    const speakers = card.config.entities.map((entity) => entity.entity_id);
+    const speakers = card2.config.entities.map((entity) => entity.entity_id);
     const isPlaying = (id) => speakers.includes(id) && states[id]?.state === "playing";
     const requested = window.massPlayerCardAddon.nextSpeaker;
     window.massPlayerCardAddon.nextSpeaker = void 0;
@@ -548,20 +548,20 @@
     let speaker = speakers.find(isPlaying) ?? last;
     if (isPlaying(last)) speaker = last;
     if (speakers.includes(requested)) speaker = requested;
-    const controller = card._controller;
+    const controller = card2._controller;
     if (speakers.includes(speaker) && controller.activeEntityId !== speaker) {
       controller.activeEntityId = speaker;
     }
   }
-  function rememberSelectedSpeaker(card) {
-    const { setActivePlayer } = card;
-    card.setActivePlayer = (entityId, ...rest) => {
+  function rememberSelectedSpeaker(card2) {
+    const { setActivePlayer } = card2;
+    card2.setActivePlayer = (entityId, ...rest) => {
       if (entityId) localStorage.setItem(LAST_SPEAKER_KEY, entityId);
       return setActivePlayer(entityId, ...rest);
     };
   }
-  function rememberOpenTab(card) {
-    const tabs = closestAcrossShadow(card, "simple-tabs");
+  function rememberOpenTab(card2) {
+    const tabs = closestAcrossShadow(card2, "simple-tabs");
     if (!tabs?._getStorageKey) return;
     localStorage.setItem(OPEN_TAB_KEY, tabs._getStorageKey());
     tabs._saveTabToMemory(tabs._selectedTabIndex);
@@ -811,9 +811,9 @@
   var isPresented = (state) => !!state?.attributes.active_queue?.startsWith?.(QUEUE_PREFIX);
   function installExternalSource() {
     addStateFilter((entityId, state) => playsFromOtherApp(state) ? present(state) : state);
-    onCard("external source", (card) => {
-      readProgressFromState(card._controller.ActivePlayer);
-      showCurrentTrackAsQueue(card._controller.Queue);
+    onCard("external source", (card2) => {
+      readProgressFromState(card2._controller.ActivePlayer);
+      showCurrentTrackAsQueue(card2._controller.Queue);
     });
     afterUpdate("mpc-queue-card", "external source", updateHint);
   }
@@ -926,8 +926,8 @@
       allowRemovingLeader(prototype);
     });
   }
-  function askLeaderForJoinable(card) {
-    const player2 = card._controller.ActivePlayer;
+  function askLeaderForJoinable(card2) {
+    const player2 = card2._controller.ActivePlayer;
     const { playerCanGroupWith } = player2;
     player2.playerCanGroupWith = (entityId = player2.activeEntityID) => playerCanGroupWith.call(player2, realGroup(entityId)[0] ?? entityId);
   }
@@ -975,12 +975,12 @@
     const { renderActionButtons } = prototype;
     const couldJoin = /* @__PURE__ */ new WeakMap();
     prototype.renderActionButtons = function() {
-      const isBusy = targets.size > 0;
-      if (!isBusy) couldJoin.set(this, !!this.canGroup);
-      const canJoin = isBusy ? !this.selected : couldJoin.get(this);
+      const isBusy2 = targets.size > 0;
+      if (!isBusy2) couldJoin.set(this, !!this.canGroup);
+      const canJoin = isBusy2 ? !this.selected : couldJoin.get(this);
       const canLeave = !!this.joined && isRemovable(this.player_entity?.entity_id);
       this.toggleAttribute("data-button", canLeave || !this.selected && canJoin);
-      if (!canLeave && !isBusy) return renderActionButtons.call(this);
+      if (!canLeave && !isBusy2) return renderActionButtons.call(this);
       return renderActionButtons.call(
         Object.create(this, {
           selected: { value: canLeave ? false : this.selected },
@@ -1130,12 +1130,12 @@
     }
     hint.textContent = text;
   }
-  function describeLimits(card, activeId, player2) {
+  function describeLimits(card2, activeId, player2) {
     const state = getState(activeId);
     if (!playsFromOtherApp(state)) return void 0;
     const group = shownGroup(activeId);
     const joinable = player2?.canGroupWith ?? [];
-    const speakers = card.config.entities.map((entity) => entity.entity_id);
+    const speakers = card2.config.entities.map((entity) => entity.entity_id);
     const fixed = speakers.filter((id) => id === group[0] && !isRemovable(id));
     const excluded = speakers.filter(
       (id) => joinable.length && id !== activeId && !group.includes(id) && !joinable.includes(id)
@@ -1143,7 +1143,7 @@
     const limits = [
       [fixed, "entfernen"],
       [excluded, "hinzufügen"]
-    ].filter(([ids]) => ids.length).map(([ids, action]) => `${ids.map((id) => speakerName(card, id)).join(" und ")} ${action}`);
+    ].filter(([ids]) => ids.length).map(([ids, action]) => `${ids.map((id) => speakerName(card2, id)).join(" und ")} ${action}`);
     if (!limits.length) return void 0;
     const app = state.attributes.source || "eine andere App";
     return `Die Musik läuft direkt über ${app}. Solange geht nicht: ${limits.join(", ")}.`;
@@ -1156,36 +1156,36 @@
   var loads = /* @__PURE__ */ new WeakMap();
   var discarded = /* @__PURE__ */ new WeakSet();
   var isPatched = false;
-  var installLibraryLoading = () => onCard("library loading", (card) => {
-    const library = card._controller.Browser;
+  var installLibraryLoading = () => onCard("library loading", (card2) => {
+    const library = card2._controller.Browser;
     if (!isPatched) {
       isPatched = true;
       patchLibrary(Object.getPrototypeOf(library));
     }
-    card.addEventListener("cards-updated", (event) => {
+    card2.addEventListener("cards-updated", (event) => {
       if (event.detail.section !== "all") return;
       loads.set(library, { time: Date.now(), providers: providersOf(library) });
     });
   });
-  function restartLibrary(card) {
-    card._controller.Browser._items.setValue(emptyItems());
-    loadAgain(card);
+  function restartLibrary(card2) {
+    card2._controller.Browser._items.setValue(emptyItems());
+    loadAgain(card2);
   }
-  function reloadLibrary(card) {
-    const library = card._controller.Browser;
+  function reloadLibrary(card2) {
+    const library = card2._controller.Browser;
     return new Promise((resolve) => {
       const onUpdate = async ({ detail }) => {
         if (detail.section !== "all" || discarded.has(library)) return;
-        card.removeEventListener("cards-updated", onUpdate);
+        card2.removeEventListener("cards-updated", onUpdate);
         while (unpublished.has(library)) await wait(PUBLISH_DELAY / 2);
         resolve();
       };
-      card.addEventListener("cards-updated", onUpdate);
-      loadAgain(card);
+      card2.addEventListener("cards-updated", onUpdate);
+      loadAgain(card2);
     });
   }
-  function loadAgain(card) {
-    const library = card._controller.Browser;
+  function loadAgain(card2) {
+    const library = card2._controller.Browser;
     discarded.add(library);
     const restart = () => {
       discarded.delete(library);
@@ -1199,10 +1199,10 @@
     }
     const onUpdate = ({ detail }) => {
       if (detail.section !== "all") return;
-      card.removeEventListener("cards-updated", onUpdate);
+      card2.removeEventListener("cards-updated", onUpdate);
       setTimeout(restart, 0);
     };
-    card.addEventListener("cards-updated", onUpdate);
+    card2.addEventListener("cards-updated", onUpdate);
   }
   var emptyItems = () => ({
     favorites: { main: [] },
@@ -1411,7 +1411,7 @@
     if (activeSubSection === "main") return void 0;
     if (activeSubSection === "collection") return COLLECTION_TITLES[activeCollectionData?.type];
     const folder = cards?.[activeSection]?.main?.find(
-      (card) => card.data?.section === activeSubSection
+      (card2) => card2.data?.section === activeSubSection
     );
     return folder?.title;
   }
@@ -1467,6 +1467,148 @@
     if (icon && icon.path !== LIBRARY_ICON) icon.path = LIBRARY_ICON;
   }
 
+  // src/lib/mass-user.js
+  var sourceRequests = /* @__PURE__ */ new Map();
+  function massUserOf(config) {
+    const user = config?.user;
+    if (!Array.isArray(user)) return user || void 0;
+    const hassUserId = getHass().user.id;
+    return user.find((entry) => entry.hass_user_id === hassUserId)?.mass_username;
+  }
+  function loadSources(username, entityId) {
+    if (!sourceRequests.has(username)) {
+      const request = getHass().callWS({ type: "mass_queue/get_user_info", entity_id: entityId, username }).then((info) => info.provider_filter ?? []);
+      request.catch(() => sourceRequests.delete(username));
+      sourceRequests.set(username, request);
+    }
+    return sourceRequests.get(username);
+  }
+  async function askAsUser(username, entryId3, command, data) {
+    try {
+      const { result } = await callServiceWithResponse("mass_queue", "send_command", {
+        config_entry_id: entryId3,
+        command,
+        data: { ...data, ...username && { user: username } }
+      });
+      return result;
+    } catch (error) {
+      if (/expected a dictionary/.test(error.message)) return [];
+      throw error;
+    }
+  }
+  function imageOf(item) {
+    const thumbnail = item?.metadata?.images?.find(({ type }) => type === "thumb");
+    return thumbnail?.remotely_accessible ? thumbnail.path : null;
+  }
+
+  // src/features/light-sync.js
+  var MAX_AGE2 = 5e3;
+  var entryId;
+  var players = [];
+  var loadedAt = 0;
+  var pendingId;
+  var shownRows = /* @__PURE__ */ new WeakMap();
+  function installLightSync() {
+    afterUpdate("mpc-players-card", "light sync", (list) => {
+      showLights(list);
+      if (Date.now() - loadedAt > MAX_AGE2 && list.checkVisibility()) reload(list);
+    });
+  }
+  async function reload(list) {
+    const { activeEntityId } = list.controller ?? {};
+    if (!activeEntityId) return;
+    loadedAt = Date.now();
+    try {
+      entryId ??= (await getHass().callWS({ type: "mass_queue/get_info", entity_id: activeEntityId })).entries.mass_queue;
+      players = await askAsUser(void 0, entryId, "players/all");
+      showLights(list);
+    } catch (error) {
+      warn("light sync", error);
+    }
+  }
+  function showLights(list) {
+    const speakers = list.shadowRoot?.querySelector(".list");
+    if (!speakers || !list.controller) return;
+    const lights = players.filter(({ type, available: available2 }) => type === "light" && available2);
+    let section = speakers.querySelector(":scope > #light-sync");
+    if (!lights.length) {
+      section?.remove();
+      return;
+    }
+    if (!section) {
+      section = createElement("div", { id: "light-sync" });
+      speakers.append(section);
+    }
+    const leader = findLeader(list.controller.activeEntityId);
+    const rows = lights.map((light) => createRow(list, light, leader));
+    const shown = rows.map((row) => row.outerHTML).join("") + leader?.player_id;
+    if (shownRows.get(section) === shown) return;
+    shownRows.set(section, shown);
+    section.replaceChildren(createElement("h3", { textContent: "Licht zur Musik" }), ...rows);
+  }
+  function findLeader(activeEntityId) {
+    const entityId = shownGroup(activeEntityId)[0] ?? activeEntityId;
+    return players.find(({ player_id: id }) => id === playerIdOf(entityId));
+  }
+  function playerIdOf(entityId) {
+    const { devices, entities } = getHass();
+    const { identifiers = [] } = devices[entities[entityId]?.device_id] ?? {};
+    return identifiers.find(([domain]) => domain === "music_assistant")?.[1];
+  }
+  function createRow(list, light, leader) {
+    const isOn = !!leader && light.synced_to === leader.player_id;
+    const canJoin = leader?.can_group_with?.includes(light.player_id);
+    const isPending = pendingId === light.player_id;
+    const name = light.name.replace(/^Hue: /, "");
+    const button = createElement("button", {
+      type: "button",
+      ariaLabel: `${name} ${isOn ? "ausschalten" : "einschalten"}`,
+      ariaPressed: String(isOn),
+      disabled: !!pendingId,
+      onclick: () => toggle(list, light, leader, isOn)
+    });
+    const row = createElement(
+      "div",
+      { className: "light" },
+      createElement("ha-icon", { icon: isOn ? "mdi:lightbulb-on" : "mdi:lightbulb-outline" }),
+      createElement(
+        "span",
+        {},
+        name,
+        createElement("small", { textContent: describe(list, light, isOn, canJoin) })
+      ),
+      ...isOn || canJoin ? [button] : []
+    );
+    row.toggleAttribute("data-on", isOn);
+    row.toggleAttribute("data-pending", isPending);
+    return row;
+  }
+  function describe(list, light, isOn, canJoin) {
+    if (isOn) return "Leuchtet zur Musik";
+    const card2 = hostOf(list);
+    const other = card2.config.entities.find(
+      ({ entity_id: id }) => light.synced_to && playerIdOf(id) === light.synced_to
+    );
+    if (other) return `Leuchtet zur Musik auf ${speakerName(card2, other.entity_id)}`;
+    return canJoin ? "Aus" : "Geht mit dieser Musik nicht";
+  }
+  async function toggle(list, light, leader, isOn) {
+    if (pendingId) return;
+    pendingId = light.player_id;
+    showLights(list);
+    try {
+      await askAsUser(void 0, entryId, "players/cmd/set_members", {
+        target_player: leader.player_id,
+        [isOn ? "player_ids_to_remove" : "player_ids_to_add"]: [light.player_id]
+      });
+    } catch (error) {
+      warn("light sync", error);
+    }
+    await reload(list);
+    pendingId = void 0;
+    showLights(list);
+  }
+
   // src/features/local-covers.js
   var FEATURE2 = "local covers";
   var MAX_SIZE = 512;
@@ -1479,7 +1621,7 @@
   var player;
   function installLocalCovers() {
     if (location.protocol !== "https:") return;
-    onCard(FEATURE2, (card) => player = card.config.entities[0].entity_id);
+    onCard(FEATURE2, (card2) => player = card2.config.entities[0].entity_id);
     const watch = (tagName, itemOf) => afterUpdate(tagName, FEATURE2, (element) => replaceImages(element, itemOf));
     watch("mpc-browser-media-card", tileItem);
     watch("mpc-queue-media-row", (row) => row.media_item?.media_content_id);
@@ -1492,7 +1634,7 @@
     if (tile.config?.thumbnail === url) return tile.config.data.media_content_id;
     const sections = hostOf(hostOf(tile))?.cards ?? {};
     const cards = Object.values(sections).flatMap((section) => Object.values(section).flat());
-    return cards.find((card) => card.thumbnail === url && card.data?.media_content_id)?.data.media_content_id;
+    return cards.find((card2) => card2.thumbnail === url && card2.data?.media_content_id)?.data.media_content_id;
   }
   var observer = new IntersectionObserver(
     (entries) => {
@@ -1560,40 +1702,6 @@
     canvas.height = Math.round(height * scale);
     canvas.getContext("2d").drawImage(original, 0, 0, canvas.width, canvas.height);
     return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-  }
-
-  // src/lib/mass-user.js
-  var sourceRequests = /* @__PURE__ */ new Map();
-  function massUserOf(config) {
-    const user = config?.user;
-    if (!Array.isArray(user)) return user || void 0;
-    const hassUserId = getHass().user.id;
-    return user.find((entry) => entry.hass_user_id === hassUserId)?.mass_username;
-  }
-  function loadSources(username, entityId) {
-    if (!sourceRequests.has(username)) {
-      const request = getHass().callWS({ type: "mass_queue/get_user_info", entity_id: entityId, username }).then((info) => info.provider_filter ?? []);
-      request.catch(() => sourceRequests.delete(username));
-      sourceRequests.set(username, request);
-    }
-    return sourceRequests.get(username);
-  }
-  async function askAsUser(username, entryId2, command, data) {
-    try {
-      const { result } = await callServiceWithResponse("mass_queue", "send_command", {
-        config_entry_id: entryId2,
-        command,
-        data: { ...data, ...username && { user: username } }
-      });
-      return result;
-    } catch (error) {
-      if (/expected a dictionary/.test(error.message)) return [];
-      throw error;
-    }
-  }
-  function imageOf(item) {
-    const thumbnail = item?.metadata?.images?.find(({ type }) => type === "thumb");
-    return thumbnail?.remotely_accessible ? thumbnail.path : null;
   }
 
   // src/features/play-from-track.js
@@ -1694,7 +1802,7 @@
     });
   }
   function openMenu(button, place) {
-    const card = closestAcrossShadow(button, "mass-player-card");
+    const card2 = closestAcrossShadow(button, "mass-player-card");
     const menu = createElement("dialog", { className: "play-menu", autofocus: true });
     const close = async () => {
       menu.toggleAttribute("data-closing", true);
@@ -1715,11 +1823,11 @@
       close();
     });
     menu.addEventListener("close", () => menu.remove());
-    card.shadowRoot.append(menu);
+    card2.shadowRoot.append(menu);
     menu.showModal();
   }
   function createHeader(place, close) {
-    const { title, artist } = describe(place);
+    const { title, artist } = describe2(place);
     const cover = place.shadowRoot.querySelector("img")?.src;
     const closeButton = createElement(
       "button",
@@ -1739,7 +1847,7 @@
       closeButton
     );
   }
-  function describe({ config, collectionData, track }) {
+  function describe2({ config, collectionData, track }) {
     const data = track ?? collectionData ?? config?.data ?? {};
     return { title: config?.title ?? data.media_title ?? "", artist: data.media_artist ?? "" };
   }
@@ -1779,13 +1887,13 @@
       observer2.observe(tabs);
     });
   }
-  var findUnusedCard = (tabs) => tabs._cards?.find((card) => card?.localName === "mass-player-card" && !card.isConnected);
+  var findUnusedCard = (tabs) => tabs._cards?.find((card2) => card2?.localName === "mass-player-card" && !card2.isConnected);
   var whenIdle = (callback) => window.requestIdleCallback ? requestIdleCallback(callback, { timeout: 1e3 }) : setTimeout(callback, 0);
   function prerender(tabs) {
-    const card = findUnusedCard(tabs);
+    const card2 = findUnusedCard(tabs);
     const content = tabs.shadowRoot.querySelector(".content-container");
-    if (!card || !content?.offsetWidth) return;
-    const stage = createElement("div", { inert: true }, card);
+    if (!card2 || !content?.offsetWidth) return;
+    const stage = createElement("div", { inert: true }, card2);
     Object.assign(stage.style, {
       position: "absolute",
       top: "0",
@@ -1798,9 +1906,9 @@
   // src/features/queue.js
   var RETRY_DELAY = 500;
   function installQueue() {
-    onCard("queue", (card) => {
-      const queue2 = card._controller.Queue;
-      keepQueueWhileOffline(card, queue2);
+    onCard("queue", (card2) => {
+      const queue2 = card2._controller.Queue;
+      keepQueueWhileOffline(card2, queue2);
       findPlayingTrackByTitle(queue2);
     });
     afterUpdate("mpc-queue-card", "queue", (queueCard) => {
@@ -1808,17 +1916,17 @@
       measureList(queueCard);
     });
   }
-  function keepQueueWhileOffline(card, queue2) {
+  function keepQueueWhileOffline(card2, queue2) {
     const { getQueue } = queue2;
     let retry;
     queue2.getQueue = async function() {
       if (this.hass?.connected && getHass().connected) return getQueue.call(this);
       clearTimeout(retry);
-      retry = setTimeout(() => card.isConnected && this.getQueue(), RETRY_DELAY);
+      retry = setTimeout(() => card2.isConnected && this.getQueue(), RETRY_DELAY);
       return this.queue;
     };
     const reloadWhenVisible = () => {
-      if (!card.isConnected) {
+      if (!card2.isConnected) {
         document.removeEventListener("visibilitychange", reloadWhenVisible);
       } else if (!document.hidden) {
         queue2._fails = 0;
@@ -1856,8 +1964,8 @@
   };
   var LOCKED = /already played|lined up next/i;
   function installQueueEditing() {
-    onCard("queue editing", (card) => {
-      const queue2 = card._controller.Queue;
+    onCard("queue editing", (card2) => {
+      const queue2 = card2._controller.Queue;
       for (const [method, service] of Object.entries(SERVICES)) {
         queue2.actions[method] = async function(queueItemId) {
           const data = { entity: this.player_entity, queue_item_id: queueItemId };
@@ -1865,16 +1973,16 @@
             await this.hass.callService("mass_queue", service, data, void 0, false);
           } catch (error) {
             warn("queue editing", error);
-            notify(card, error);
+            notify(card2, error);
             await queue2.getQueue();
           }
         };
       }
     });
   }
-  function notify(card, { message = "" }) {
+  function notify(card2, { message = "" }) {
     const text = LOCKED.test(message) ? "Der nächste Titel ist schon auf dem Lautsprecher geladen und lässt sich nicht mehr ändern." : `Die Warteschlange ließ sich nicht ändern. ${message}`;
-    card.dispatchEvent(
+    card2.dispatchEvent(
       new CustomEvent("hass-notification", {
         detail: { message: text },
         bubbles: true,
@@ -1888,10 +1996,10 @@
   var RETRY_DELAY2 = 100;
   var SMART_SHUFFLE_DELAY = 2e3;
   function installQueueOrder() {
-    onCard("queue order", (card) => {
-      const queue2 = card._controller.Queue;
+    onCard("queue order", (card2) => {
+      const queue2 = card2._controller.Queue;
       repeatSkippedUpdates(queue2);
-      useRealOrder(card, queue2);
+      useRealOrder(card2, queue2);
     });
   }
   function repeatSkippedUpdates(queue2) {
@@ -1904,12 +2012,12 @@
       return void 0;
     };
   }
-  function useRealOrder(card, queue2) {
+  function useRealOrder(card2, queue2) {
     const { actions } = queue2;
     const { getQueue } = actions;
     const markCurrent = createCurrentMarker();
     let known;
-    const reload2 = () => {
+    const reload3 = () => {
       known = void 0;
       return queue2.getQueue();
     };
@@ -1926,7 +2034,7 @@
           return listed;
         });
         known = { key, queueId, shuffle, items: items2 };
-        if (shuffled) setTimeout(reload2, SMART_SHUFFLE_DELAY);
+        if (shuffled) setTimeout(reload3, SMART_SHUFFLE_DELAY);
       }
       const listedById = new Map(listed.map((item) => [item.queue_item_id, item]));
       const items = known.items.map((item) => ({
@@ -1939,13 +2047,13 @@
       const moveItem = actions[move];
       actions[move] = async function(queueItemId) {
         await moveItem.call(this, queueItemId);
-        await reload2();
+        await reload3();
       };
     }
-    void onQueueEvent(card, ({ queue_id: queueId, current_item: current, next_item: next }) => {
-      if (queueId === known?.queueId && !isFollowedBy(known.items, current, next)) void reload2();
+    void onQueueEvent(card2, ({ queue_id: queueId, current_item: current, next_item: next }) => {
+      if (queueId === known?.queueId && !isFollowedBy(known.items, current, next)) void reload3();
     });
-    void reload2();
+    void reload3();
   }
   function createCurrentMarker() {
     let current = {};
@@ -1964,11 +2072,11 @@
       if (item) item.media_content_id = contentId;
     };
   }
-  async function onQueueEvent(card, listener) {
+  async function onQueueEvent(card2, listener) {
     const { connection, user } = getHass();
     if (!user.is_admin) return;
     const unsubscribe = await connection.subscribeEvents(({ data }) => {
-      if (!card.isConnected) void unsubscribe();
+      if (!card2.isConnected) void unsubscribe();
       else if (data.type === "queue_updated") listener(data.data);
     }, "mass_queue");
   }
@@ -2075,9 +2183,9 @@
     const selected = getSelectedSources();
     return !selected || sourceIds.some((id) => selected.includes(id));
   }
-  async function loadSourceFilter(username, entityId, entryId2) {
+  async function loadSourceFilter(username, entityId, entryId3) {
     const [providers, allowed, stored] = await Promise.all([
-      askAsUser(username, entryId2, "providers", { provider_type: "music" }),
+      askAsUser(username, entryId3, "providers", { provider_type: "music" }),
       username ? loadSources(username, entityId) : [],
       getHass().callWS({ type: "frontend/get_user_data", key: USER_DATA_KEY })
     ]);
@@ -2214,14 +2322,14 @@
     showNote(browser, matches.length ? void 0 : "empty");
   }
   function mergeMatches(libraryMatches, onlineMatches, mediaType) {
-    const nameOf = (card) => `${card.title}|${card.data.media_artist}`.toLowerCase();
-    const idOf2 = (card) => card.data.media_content_id;
+    const nameOf = (card2) => `${card2.title}|${card2.data.media_artist}`.toLowerCase();
+    const idOf2 = (card2) => card2.data.media_content_id;
     const knownIds = new Set(libraryMatches.map(idOf2));
     const knownNames = new Set(
       TYPES_COMPARED_BY_NAME.includes(mediaType) ? libraryMatches.map(nameOf) : []
     );
     const additional = onlineMatches.filter(
-      (card) => !knownIds.has(idOf2(card)) && !knownNames.has(nameOf(card))
+      (card2) => !knownIds.has(idOf2(card2)) && !knownNames.has(nameOf(card2))
     );
     return [...libraryMatches, ...additional];
   }
@@ -2244,7 +2352,7 @@
     renderPlayerQueue: "queue",
     renderMediaBrowser: "media-browser"
   };
-  var installSheetNavigation = () => onCard("sheet navigation", (card) => new SheetNavigation(card));
+  var installSheetNavigation = () => onCard("sheet navigation", (card2) => new SheetNavigation(card2));
   var SheetNavigation = class {
     #card;
     #section;
@@ -2254,27 +2362,27 @@
     #isWide = false;
     #sideSection = "queue";
     #run = 0;
-    constructor(card) {
-      this.#card = card;
+    constructor(card2) {
+      this.#card = card2;
       this.#keepSectionsRendered();
-      card.addController(this);
-      card.style.display = "block";
-      new ResizeObserver(() => this.#updateLayout()).observe(card);
-      card.requestUpdate();
+      card2.addController(this);
+      card2.style.display = "block";
+      new ResizeObserver(() => this.#updateLayout()).observe(card2);
+      card2.requestUpdate();
     }
     /** The card only renders the active section. Tell each renderer what should be visible. */
     #keepSectionsRendered() {
-      const card = this.#card;
-      const prototype = Object.getPrototypeOf(card);
+      const card2 = this.#card;
+      const prototype = Object.getPrototypeOf(card2);
       const renderAs = (method, section) => prototype[method].call({
-        config: card.config,
+        config: card2.config,
         active_section: section,
-        playerSelected: card.playerSelected,
-        browserItemSelected: card.browserItemSelected
+        playerSelected: card2.playerSelected,
+        browserItemSelected: card2.browserItemSelected
       });
-      card.renderMusicPlayer = () => renderAs("renderMusicPlayer", PLAYER);
+      card2.renderMusicPlayer = () => renderAs("renderMusicPlayer", PLAYER);
       for (const [method, section] of Object.entries(RENDERERS)) {
-        card[method] = () => renderAs(method, this.#isRendered(section) ? section : "");
+        card2[method] = () => renderAs(method, this.#isRendered(section) ? section : "");
       }
     }
     #isRendered(section) {
@@ -2312,17 +2420,17 @@
       }
     }
     #updateLayout() {
-      const card = this.#card;
-      const width = card.offsetWidth;
+      const card2 = this.#card;
+      const width = card2.offsetWidth;
       if (!width) return;
-      card.style.setProperty("--column-width", `${Math.floor((width - COLUMN_GAP) / 2)}px`);
+      card2.style.setProperty("--column-width", `${Math.floor((width - COLUMN_GAP) / 2)}px`);
       const isWide = width >= WIDE_LAYOUT;
       if (isWide === this.#isWide) return;
       this.#isWide = isWide;
       this.#section = void 0;
-      card.toggleAttribute("data-wide", isWide);
-      card.requestUpdate();
-      card.updateComplete.then(() => isWide && this.#showSideBySide());
+      card2.toggleAttribute("data-wide", isWide);
+      card2.requestUpdate();
+      card2.updateComplete.then(() => isWide && this.#showSideBySide());
     }
     #panels() {
       return [...this.#card.shadowRoot.querySelectorAll("wa-tab-panel")];
@@ -2456,17 +2564,17 @@
   var DEFAULT_LIMIT = 25;
   var DEFAULT_ORDER = "name";
   var serverAddresses = /* @__PURE__ */ new Map();
-  async function getLibraryOfSources({ username, entryId: entryId2, sources, data }) {
+  async function getLibraryOfSources({ username, entryId: entryId3, sources, data }) {
     const [items, address] = await Promise.all([
-      loadLibrary({ username, entryId: entryId2, sources, data }),
-      getServerAddress(entryId2)
+      loadLibrary({ username, entryId: entryId3, sources, data }),
+      getServerAddress(entryId3)
     ]);
     return { items: items.map((item) => toItem(item, address)) };
   }
-  async function searchSources({ username, entryId: entryId2, sources, data }) {
+  async function searchSources({ username, entryId: entryId3, sources, data }) {
     const { name, limit = DEFAULT_LIMIT, library_only: libraryOnly } = data;
-    const address = await getServerAddress(entryId2);
-    const online = libraryOnly ? {} : askAsUser(username, entryId2, "music/search", {
+    const address = await getServerAddress(entryId3);
+    const online = libraryOnly ? {} : askAsUser(username, entryId3, "music/search", {
       search_query: name,
       media_types: data.media_type,
       limit,
@@ -2476,7 +2584,7 @@
       const key = type === "radio" ? type : `${type}s`;
       const own = await loadLibrary({
         username,
-        entryId: entryId2,
+        entryId: entryId3,
         sources,
         data: { media_type: type, search: name, limit }
       });
@@ -2488,9 +2596,9 @@
     });
     return Object.fromEntries(await Promise.all(lists2));
   }
-  function loadLibrary({ username, entryId: entryId2, sources, data }) {
+  function loadLibrary({ username, entryId: entryId3, sources, data }) {
     const { media_type: type, favorite, search: search2, limit = DEFAULT_LIMIT, offset = 0 } = data;
-    return askAsUser(username, entryId2, `music/${type}s/library_items`, {
+    return askAsUser(username, entryId3, `music/${type}s/library_items`, {
       favorite,
       search: search2,
       limit,
@@ -2499,13 +2607,13 @@
       provider: sources
     });
   }
-  function getServerAddress(entryId2) {
-    if (!serverAddresses.has(entryId2)) {
-      const request = askAsUser(void 0, entryId2, "info").then((info) => info.base_url);
-      request.catch(() => serverAddresses.delete(entryId2));
-      serverAddresses.set(entryId2, request);
+  function getServerAddress(entryId3) {
+    if (!serverAddresses.has(entryId3)) {
+      const request = askAsUser(void 0, entryId3, "info").then((info) => info.base_url);
+      request.catch(() => serverAddresses.delete(entryId3));
+      serverAddresses.set(entryId3, request);
     }
-    return serverAddresses.get(entryId2);
+    return serverAddresses.get(entryId3);
   }
   function toItem(item, address) {
     return {
@@ -2538,31 +2646,31 @@
   };
   var REQUESTS = { get_library: getLibraryOfSources, search: searchSources };
   var filterRequest;
-  var entryId;
+  var entryId2;
   function installSourceFilter() {
     addHassFilter(filterRequests);
-    onCard(FEATURE4, (card) => {
-      const library = card._controller.Browser;
-      library.hass = filterRequests(library.hass, card);
+    onCard(FEATURE4, (card2) => {
+      const library = card2._controller.Browser;
+      library.hass = filterRequests(library.hass, card2);
       library.actions.hass = library.hass;
-      loadFilter(card).then(
-        () => getSelectedSources() && reload(card),
+      loadFilter(card2).then(
+        () => getSelectedSources() && reload2(card2),
         (error) => warn(FEATURE4, error)
       );
     });
     afterUpdate(TAG5, FEATURE4, updateChips);
   }
-  function loadFilter(card) {
+  function loadFilter(card2) {
     filterRequest ??= (async () => {
-      const entityId = card.config.entities[0].entity_id;
+      const entityId = card2.config.entities[0].entity_id;
       const info = await getHass().callWS({ type: "mass_queue/get_info", entity_id: entityId });
-      entryId = info.entries.mass_queue;
-      await loadSourceFilter(massUserOf(card.config), entityId, entryId);
+      entryId2 = info.entries.mass_queue;
+      await loadSourceFilter(massUserOf(card2.config), entityId, entryId2);
     })();
     filterRequest.catch(() => filterRequest = void 0);
     return filterRequest;
   }
-  function filterRequests(hass, card) {
+  function filterRequests(hass, card2) {
     if (hass.filtersSources) return hass;
     return {
       ...hass,
@@ -2572,8 +2680,8 @@
         const sources = type === "call_service" && getSelectedSources();
         if (!sources) return hass.callWS(message);
         if (domain === "music_assistant" && REQUESTS[service]) {
-          const username = massUserOf(card.config);
-          return { response: await REQUESTS[service]({ username, entryId, sources, data }) };
+          const username = massUserOf(card2.config);
+          return { response: await REQUESTS[service]({ username, entryId: entryId2, sources, data }) };
         }
         const answer = await hass.callWS(message);
         return domain === "mass_queue" && service === "get_recommendations" ? { response: { response: filterRecommendations(answer.response.response) } } : answer;
@@ -2601,7 +2709,7 @@
         "div",
         { id: "source-filter", role: "group", ariaLabel: "Anbieter" },
         createChip(ALL, () => select(browser, [])),
-        ...services.map((entry) => createChip(entry, () => toggle(browser, entry.service)))
+        ...services.map((entry) => createChip(entry, () => toggle2(browser, entry.service)))
       );
       browser.shadowRoot.append(bar);
     }
@@ -2618,7 +2726,7 @@
     createElement("ha-svg-icon", { path: icon }),
     createElement("span", { textContent: label })
   );
-  function toggle(browser, service) {
+  function toggle2(browser, service) {
     const selection2 = getSelection();
     select(
       browser,
@@ -2631,15 +2739,15 @@
     refresh(browser);
     browser.toggleAttribute("data-filtering", true);
     clearTimeout(timer);
-    const card = closestAcrossShadow(browser, "mass-player-card");
-    timer = setTimeout(() => reload(card), RELOAD_DELAY);
+    const card2 = closestAcrossShadow(browser, "mass-player-card");
+    timer = setTimeout(() => reload2(card2), RELOAD_DELAY);
   }
   var latestReload = 0;
-  async function reload(card) {
+  async function reload2(card2) {
     const run = ++latestReload;
-    const findBrowser = () => card.shadowRoot.querySelector(TAG5);
+    const findBrowser = () => card2.shadowRoot.querySelector(TAG5);
     if (isSearching2(findBrowser())) findBrowser().searchMedia();
-    await reloadLibrary(card);
+    await reloadLibrary(card2);
     const browser = findBrowser();
     if (run !== latestReload || !browser) return;
     browser.toggleAttribute("data-filtering", false);
@@ -2656,22 +2764,22 @@
   var ACCENT = "var(--primary-color)";
   var MUTED = "var(--secondary-text-color)";
   function installSpeakerStatus() {
-    onHassChange((card) => {
-      updateSummary(card);
-      const list = card.shadowRoot?.querySelector("mpc-players-card");
-      if (list) updateRows(list, card);
+    onHassChange((card2) => {
+      updateSummary(card2);
+      const list = card2.shadowRoot?.querySelector("mpc-players-card");
+      if (list) updateRows(list, card2);
     });
     afterUpdate("mpc-players-card", "speaker status", (list) => updateRows(list, hostOf(list)));
   }
-  function updateRows(list, card) {
+  function updateRows(list, card2) {
     for (const row of list.shadowRoot?.querySelectorAll("mpc-player-row") ?? []) {
       const entityId = row.player_entity?.entity_id;
       if (!entityId) continue;
-      const { text, isPlaying } = describeSpeaker(card, entityId, row.joined);
+      const { text, isPlaying } = describeSpeaker(card2, entityId, row.joined);
       setStatus(row, "--speaker-status", text, isPlaying);
     }
   }
-  function describeSpeaker(card, entityId, isJoined) {
+  function describeSpeaker(card2, entityId, isJoined) {
     const state = shownState(entityId);
     const isPlaying = state?.state === "playing";
     const group = groupOf(state, entityId);
@@ -2686,25 +2794,25 @@
     let text = group.length ? "Verbunden" : "Bereit";
     if (isPlaying) text = "Läuft";
     if (isPaused) text = "Pausiert";
-    const others = group.filter((id) => id !== entityId).map((id) => speakerName(card, id));
+    const others = group.filter((id) => id !== entityId).map((id) => speakerName(card2, id));
     if (others.length) text += ` mit ${others.join(" + ")}`;
     const title = state.attributes.media_title;
     if (title && (isPlaying || isPaused)) text += ` · ${title}`;
     return { text, isPlaying };
   }
-  function updateSummary(card) {
+  function updateSummary(card2) {
     const covered = /* @__PURE__ */ new Set();
     const playing = [];
-    for (const { entity_id: entityId } of card.config?.entities ?? []) {
+    for (const { entity_id: entityId } of card2.config?.entities ?? []) {
       const state = shownState(entityId);
       if (state?.state !== "playing" || covered.has(entityId)) continue;
       const group = groupOf(state, entityId);
       const members = group.length ? group : [entityId];
       members.forEach((id) => covered.add(id));
-      playing.push(members.map((id) => speakerName(card, id)).join(" + "));
+      playing.push(members.map((id) => speakerName(card2, id)).join(" + "));
     }
     const text = playing.length ? `Läuft: ${playing.join(", ")}` : "Gerade läuft nichts";
-    setStatus(card, "--playing-text", text, playing.length > 0);
+    setStatus(card2, "--playing-text", text, playing.length > 0);
   }
   function setStatus(element, property, text, isAccented) {
     element.style.setProperty(property, cssString(text));
@@ -2764,55 +2872,57 @@
   var SAME_TRACK_DELAY = 4e3;
   var RESULT_DURATION = 1800;
   var QUEUE_OPTIONS = ["add", "next", "replace_next"];
-  var notices = /* @__PURE__ */ new WeakMap();
-  var lastTapped = /* @__PURE__ */ new WeakMap();
+  var card;
+  var notice;
+  var lastTapped = {};
   function installStartNotice() {
     addHassFilter(watchServices);
-    onHassChange((card) => notices.get(card)?.check());
-    onCard("start notice", (card) => {
-      card.shadowRoot.addEventListener("click", (event) => rememberTapped(card, event), {
-        capture: true
-      });
-      const { Browser: library, Queue: queue2 } = card._controller;
+    onHassChange(() => notice?.check());
+    onCard("start notice", (tappedCard) => {
+      const onClick = (event) => {
+        card = tappedCard;
+        rememberTapped(event);
+      };
+      tappedCard.shadowRoot.addEventListener("click", onClick, { capture: true });
+      const { Browser: library, Queue: queue2 } = tappedCard._controller;
       for (const controller of [library, queue2]) {
-        controller.hass = watchServices(controller.hass, card);
+        controller.hass = watchServices(controller.hass);
         controller.actions.hass = controller.hass;
       }
     });
   }
-  function watchServices(hass, card) {
+  function watchServices(hass) {
     if (hass.hasStartNotice) return hass;
     return {
       ...hass,
       hasStartNotice: true,
       callService: (domain, service, data, ...rest) => {
         const request = hass.callService(domain, service, data, ...rest);
-        const item = describeStart(card, service, data);
-        if (item) new StartNotice(card, item, request);
+        const item = card && describeStart(service, data);
+        if (item) notice = new StartNotice(item, request);
         return request;
       }
     };
   }
-  function describeStart(card, service, data) {
+  function describeStart(service, data) {
     if (service === "play_queue_item") {
       const { queue: queue2 } = card._controller.Queue;
       const item = queue2?.find(({ queue_item_id: id }) => id === data.queue_item_id);
       return { title: item?.media_title, cover: item?.media_image };
     }
     if (service === "play_media") {
-      return { ...lastTapped.get(card), isQueued: QUEUE_OPTIONS.includes(data.enqueue) };
+      return { ...lastTapped, isQueued: QUEUE_OPTIONS.includes(data.enqueue) };
     }
     const isPlayCommand = service === "send_command" && data.command === "player_queues/play_media";
-    return isPlayCommand ? { ...lastTapped.get(card) } : void 0;
+    return isPlayCommand ? { ...lastTapped } : void 0;
   }
-  function rememberTapped(card, event) {
+  function rememberTapped(event) {
     const place = event.composedPath().find(({ localName }) => PLACES.includes(localName));
     if (!place) return;
-    const { title } = describe(place);
-    lastTapped.set(card, { title, cover: place.shadowRoot.querySelector("img")?.src });
+    const { title } = describe2(place);
+    lastTapped = { title, cover: place.shadowRoot.querySelector("img")?.src };
   }
   var StartNotice = class {
-    #card;
     #entityId;
     #isQueued;
     #before;
@@ -2820,8 +2930,7 @@
     #element;
     #text = createElement("small");
     #timers = [];
-    constructor(card, { title = "Musik", cover, isQueued }, request) {
-      this.#card = card;
+    constructor({ title = "Musik", cover, isQueued }, request) {
       this.#entityId = card._controller.activeEntityId;
       this.#isQueued = isQueued;
       this.#before = getState(this.#entityId);
@@ -2833,8 +2942,7 @@
         createElement("span", { className: "start-notice-progress" })
       );
       this.#text.textContent = isQueued ? "Wird hinzugefügt …" : `Startet auf ${this.#speakers()} …`;
-      notices.get(card)?.remove();
-      notices.set(card, this);
+      notice?.remove();
       card.shadowRoot.querySelector("ha-card").append(this.#element);
       this.#after(START_TIMEOUT, () => this.#finish("Der Lautsprecher antwortet nicht", "failed"));
       request.then(
@@ -2856,7 +2964,6 @@
     remove() {
       this.#timers.forEach(clearTimeout);
       this.#element.remove();
-      if (notices.get(this.#card) === this) notices.delete(this.#card);
     }
     #onAnswer() {
       if (this.#isQueued) {
@@ -2883,11 +2990,71 @@
       this.#timers.push(setTimeout(callback, delay));
     }
     #speakers() {
-      const name = speakerName(this.#card, this.#entityId);
+      const name = speakerName(card, this.#entityId);
       const others = shownGroup(this.#entityId).length - 1;
       return others > 0 ? `${name} +${others}` : name;
     }
   };
+
+  // src/styles/start-screen.css
+  var start_screen_default = "/* Covers a stack while a device starts. See start-screen.js */\n:host {\n  position: relative;\n}\n#root {\n  transition:\n    opacity 0.25s,\n    visibility 0.25s;\n}\n:host([data-starting]) #root {\n  visibility: hidden;\n  opacity: 0;\n}\n\n#start-screen {\n  position: absolute;\n  inset: 0;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  font: 400 15px/20px var(--ha-font-family-body);\n  color: var(--secondary-text-color);\n  text-align: center;\n  pointer-events: none;\n  opacity: 0;\n  transition: opacity 0.25s;\n}\n:host([data-starting]) #start-screen {\n  opacity: 1;\n}\n#start-screen strong {\n  margin-top: 28px;\n  font: 600 22px/28px var(--ha-font-family-body);\n  color: var(--primary-text-color);\n}\n#start-screen p {\n  margin: 4px 0 0;\n}\n\n#start-screen .symbol {\n  position: relative;\n  display: grid;\n  place-items: center;\n  width: 128px;\n  height: 128px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 50%;\n  --mdc-icon-size: 52px;\n}\n#start-screen .symbol::after {\n  position: absolute;\n  inset: -8px;\n  content: '';\n  border: 4px solid var(--primary-color);\n  border-right-color: transparent;\n  border-radius: 50%;\n  animation: start-screen-spin 1s linear infinite;\n}\n#start-screen[data-failed] .symbol::after {\n  border-color: var(--error-color);\n  animation: none;\n}\n\n@keyframes start-screen-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n";
+
+  // src/features/start-screen.js
+  var STACK = "hui-vertical-stack-card";
+  var POLL_INTERVAL2 = 200;
+  var TIMEOUT = 6e4;
+  var MIN_DURATION = 800;
+  var ERROR_DURATION = 3500;
+  var isBusy = false;
+  function installStartScreen() {
+    window.addEventListener("hass-action", onAction, { capture: true });
+  }
+  function onAction(event) {
+    const path = event.composedPath();
+    const screen = path[0]._config?.start_screen;
+    if (!screen) return;
+    if (isBusy) {
+      event.stopImmediatePropagation();
+      return;
+    }
+    const { target } = event.detail.config[`${event.detail.action}_action`];
+    const entityId = [target.entity_id].flat()[0];
+    const wanted = [screen.until].flat();
+    const isReached = () => wanted.includes(getState(entityId)?.state);
+    const stack = path.findLast(({ localName }) => localName === STACK);
+    if (stack && !isReached()) showUntil(isReached, stack, screen);
+  }
+  async function showUntil(isReached, stack, { title, icon }) {
+    isBusy = true;
+    const text = createElement("p", { textContent: "Das dauert einen Moment" });
+    const heading = createElement("strong", { textContent: title });
+    const element = createElement(
+      "div",
+      { id: "start-screen", role: "status" },
+      createElement("div", { className: "symbol" }, createElement("ha-icon", { icon })),
+      heading,
+      text
+    );
+    const style = createElement("style", { textContent: start_screen_default });
+    stack.shadowRoot.append(style, element);
+    await nextFrame();
+    stack.toggleAttribute("data-starting", true);
+    await wait(MIN_DURATION);
+    for (let waited = MIN_DURATION; waited < TIMEOUT && !isReached(); waited += POLL_INTERVAL2) {
+      await wait(POLL_INTERVAL2);
+    }
+    if (!isReached()) {
+      element.toggleAttribute("data-failed", true);
+      heading.textContent = "Keine Antwort vom Gerät";
+      text.textContent = "Versuche es noch einmal";
+      await wait(ERROR_DURATION);
+    }
+    stack.removeAttribute("data-starting");
+    isBusy = false;
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+    element.remove();
+    style.remove();
+  }
 
   // src/features/stations.js
   var SECTION_NAME = "Sender";
@@ -2927,7 +3094,7 @@
     const isOutdated = !sameItems(recents[key], stations);
     if (isOutdated) recents[key] = stations;
     if (favorites?.[key] && !sameItems(favorites[key], stations)) favorites[key] = stations;
-    const isTile = (card) => card.data.section === key;
+    const isTile = (card2) => card2.data.section === key;
     const isTileMissing = stations.length > 0 && !recents.main.some(isTile);
     if (isTileMissing) {
       recents.main.unshift({
@@ -2952,20 +3119,20 @@
   }
   function collectStations(section, recommendations, sources) {
     const recommended = /* @__PURE__ */ new Map();
-    for (const card of Object.values(recommendations ?? {}).flat()) {
-      if (card.data?.media_content_type === "radio" && !recommended.has(card.title)) {
-        recommended.set(card.title, card);
+    for (const card2 of Object.values(recommendations ?? {}).flat()) {
+      if (card2.data?.media_content_type === "radio" && !recommended.has(card2.title)) {
+        recommended.set(card2.title, card2);
       }
     }
     const items = section.items.filter((item) => isVisible(item, sources));
     const configured = items.map((item) => {
-      const card = recommended.get(item.name) ?? toCard(item);
+      const card2 = recommended.get(item.name) ?? toCard(item);
       recommended.delete(item.name);
-      return card;
+      return card2;
     });
-    return [...configured, ...recommended.values()].map((card) => ({
-      ...card,
-      title: card.title.replace(TITLE_SUFFIX, "")
+    return [...configured, ...recommended.values()].map((card2) => ({
+      ...card2,
+      title: card2.title.replace(TITLE_SUFFIX, "")
     }));
   }
   var toCard = (item) => ({
@@ -2978,25 +3145,25 @@
       media_content_type: item.media_content_type
     }
   });
-  var idsOf = (cards) => (cards ?? []).map((card) => card.data.media_content_id).join();
+  var idsOf = (cards) => (cards ?? []).map((card2) => card2.data.media_content_id).join();
   var sameItems = (a, b) => idsOf(a) === idsOf(b);
 
   // src/features/theme-colors.js
-  var installThemeColors = () => onCard("theme colors", (card) => {
-    card._controller.ActivePlayer.getActiveArtwork = () => void 0;
+  var installThemeColors = () => onCard("theme colors", (card2) => {
+    card2._controller.ActivePlayer.getActiveArtwork = () => void 0;
   });
 
   // src/features/recommendations.js
   var FEATURE5 = "recommendations";
   var storageKey = (username) => `mass-player-card-addon-recommendations-${username}`;
-  async function getRecommendations(username, entityId, card) {
+  async function getRecommendations(username, entityId, card2) {
     const loading2 = loadRecommendations(username, entityId).then((rows) => {
       store(username, rows);
       return rows;
     });
     const stored = readStored(username);
     if (!stored) return loading2;
-    loading2.then((rows) => replaceRecommendations(card._controller.Browser, filterRecommendations(rows))).catch((error) => warn(FEATURE5, error));
+    loading2.then((rows) => replaceRecommendations(card2._controller.Browser, filterRecommendations(rows))).catch((error) => warn(FEATURE5, error));
     return stored;
   }
   function readStored(username) {
@@ -3083,20 +3250,20 @@
   // src/features/user-account.js
   var PERSONAL_ACTIONS = ["get_library", "search", "play_media"];
   function installUserAccount() {
-    addHassFilter((hass, card) => {
-      const username = massUserOf(card.config);
-      return username ? hassOfUser(hass, username, card) : hass;
+    addHassFilter((hass, card2) => {
+      const username = massUserOf(card2.config);
+      return username ? hassOfUser(hass, username, card2) : hass;
     });
-    onCard("user account", (card) => {
-      const username = massUserOf(card.config);
-      const library = card._controller.Browser;
+    onCard("user account", (card2) => {
+      const username = massUserOf(card2.config);
+      const library = card2._controller.Browser;
       if (!username || library.hass.massUser === username) return;
-      library.hass = hassOfUser(library.hass, username, card);
+      library.hass = hassOfUser(library.hass, username, card2);
       library.actions.hass = library.hass;
-      restartLibrary(card);
+      restartLibrary(card2);
     });
   }
-  function hassOfUser(hass, username, card) {
+  function hassOfUser(hass, username, card2) {
     const asUser = (domain, service, data) => domain === "music_assistant" && PERSONAL_ACTIONS.includes(service) ? { ...data, username } : data;
     return {
       ...hass,
@@ -3106,7 +3273,7 @@
         if (message.type !== "call_service") return hass.callWS(message);
         const { domain, service, service_data: data } = message;
         if (domain === "mass_queue" && service === "get_recommendations") {
-          const rows = await getRecommendations(username, data.entity, card);
+          const rows = await getRecommendations(username, data.entity, card2);
           return { response: { response: rows } };
         }
         const answer = hass.callWS({ ...message, service_data: asUser(domain, service, data) });
@@ -3124,9 +3291,9 @@
       throw error;
     }
   }
-  async function loadPlaylistTracks(username, { uri, config_entry_id: entryId2 }) {
+  async function loadPlaylistTracks(username, { uri, config_entry_id: entryId3 }) {
     const [provider, path] = uri.split("://");
-    const tracks = await askAsUser(username, entryId2, "music/playlists/playlist_tracks", {
+    const tracks = await askAsUser(username, entryId3, "music/playlists/playlist_tracks", {
       item_id: path.split("/").pop(),
       provider_instance_id_or_domain: provider
     });
@@ -3241,8 +3408,8 @@
       return slider;
     };
   }
-  function refreshPlayerVolume(card) {
-    const player2 = card.shadowRoot?.querySelector("mpc-music-player-card");
+  function refreshPlayerVolume(card2) {
+    const player2 = card2.shadowRoot?.querySelector("mpc-music-player-card");
     const row = player2?.shadowRoot?.querySelector("mpc-volume-row");
     if (row) refresh(row);
   }
@@ -3270,8 +3437,8 @@
     }
   }
   function openSpeakers(element) {
-    const card = closestAcrossShadow(element, "mass-player-card");
-    const navigation = card?.shadowRoot.querySelector("mpc-navbar-expressive");
+    const card2 = closestAcrossShadow(element, "mass-player-card");
+    const navigation = card2?.shadowRoot.querySelector("mpc-navbar-expressive");
     navigation?.shadowRoot.querySelector("#tab-players")?.click();
   }
 
@@ -3573,7 +3740,7 @@ img.thumbnail[src^='data:'] {
 `;
 
   // src/styles/players-list.css
-  var players_list_default = "mpc-section-header {\n  display: none !important;\n}\n\n/* Volume of all grouped speakers together, see volume.js */\n#group-volume {\n  position: relative;\n  box-sizing: border-box;\n  margin: 0.15rem 0.15rem 6px;\n  padding: 8px 12px 10px;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 16px;\n}\n#group-volume .group-header {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 8px;\n}\n#group-volume .group-icon {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  color: var(--primary-color);\n  background: color-mix(in srgb, var(--primary-color) 14%, transparent);\n  border-radius: 50%;\n  --mdc-icon-size: 20px;\n}\n#group-volume .group-name {\n  font: inherit !important;\n  cursor: default;\n}\n#group-volume small {\n  display: block;\n  font: 400 12.5px/17px var(--ha-font-family-body);\n  letter-spacing: 0;\n  color: var(--secondary-text-color);\n}\n#group-volume .value {\n  position: absolute;\n  top: 8px;\n  right: 14px;\n  display: flex;\n  align-items: center;\n  height: 40px;\n  color: var(--secondary-text-color);\n  pointer-events: none;\n}\n#group-volume ha-control-slider {\n  --control-slider-color: var(--primary-color);\n  --control-slider-background: var(--primary-color);\n  --control-slider-background-opacity: 0.2;\n  --control-slider-thickness: 28px;\n  --control-slider-border-radius: 14px;\n  width: 100%;\n  height: 28px;\n}\n\n/* Why some speakers have no button, see grouping-hint.js */\n#grouping-hint {\n  padding: 4px 16px 10px;\n  font: 400 13px/18px var(--ha-font-family-body);\n  text-align: center;\n  text-wrap: balance;\n  color: var(--secondary-text-color);\n}\n";
+  var players_list_default = "mpc-section-header {\n  display: none !important;\n}\n\n/* Volume of all grouped speakers together, see volume.js */\n#group-volume {\n  position: relative;\n  box-sizing: border-box;\n  margin: 0.15rem 0.15rem 6px;\n  padding: 8px 12px 10px;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 16px;\n}\n#group-volume .group-header {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  margin-bottom: 8px;\n}\n#group-volume .group-icon {\n  display: grid;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  color: var(--primary-color);\n  background: color-mix(in srgb, var(--primary-color) 14%, transparent);\n  border-radius: 50%;\n  --mdc-icon-size: 20px;\n}\n#group-volume .group-name {\n  font: inherit !important;\n  cursor: default;\n}\n#group-volume small {\n  display: block;\n  font: 400 12.5px/17px var(--ha-font-family-body);\n  letter-spacing: 0;\n  color: var(--secondary-text-color);\n}\n#group-volume .value {\n  position: absolute;\n  top: 8px;\n  right: 14px;\n  display: flex;\n  align-items: center;\n  height: 40px;\n  color: var(--secondary-text-color);\n  pointer-events: none;\n}\n#group-volume ha-control-slider {\n  --control-slider-color: var(--primary-color);\n  --control-slider-background: var(--primary-color);\n  --control-slider-background-opacity: 0.2;\n  --control-slider-thickness: 28px;\n  --control-slider-border-radius: 14px;\n  width: 100%;\n  height: 28px;\n}\n\n/* Why some speakers have no button, see grouping-hint.js */\n#grouping-hint {\n  padding: 4px 16px 10px;\n  font: 400 13px/18px var(--ha-font-family-body);\n  text-align: center;\n  text-wrap: balance;\n  color: var(--secondary-text-color);\n}\n\n/* Lights that follow the music, see light-sync.js */\n#light-sync h3 {\n  margin: 14px 16px 8px;\n  font: 600 13px/18px var(--ha-font-family-body);\n  color: var(--secondary-text-color);\n}\n#light-sync .light {\n  display: flex;\n  gap: 16px;\n  align-items: center;\n  box-sizing: border-box;\n  min-height: 56px;\n  margin: 0.15rem 0.15rem 6px;\n  padding: 8px 4px 8px 6px;\n  font: 500 15px/20px var(--ha-font-family-body);\n  letter-spacing: -0.2px;\n  color: var(--primary-text-color);\n  background: var(--card-background-color);\n  border-radius: 16px;\n}\n#light-sync .light[data-on] {\n  background: var(--tinted-color);\n}\n#light-sync ha-icon {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  color: var(--primary-color);\n  background: color-mix(in srgb, var(--primary-color) 14%, transparent);\n  --mdc-icon-size: 22px;\n}\n#light-sync span {\n  flex: 1;\n  min-width: 0;\n}\n#light-sync small {\n  display: block;\n  font: 400 12.5px/17px var(--ha-font-family-body);\n  letter-spacing: 0;\n  color: var(--secondary-text-color);\n}\n#light-sync button {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 40px;\n  height: 40px;\n  padding: 0;\n  cursor: pointer;\n  background: var(--primary-background-color);\n  border: none;\n  border-radius: 50%;\n}\n#light-sync [data-on] button {\n  background: var(--primary-color);\n}\n#light-sync button::before {\n  width: 20px;\n  height: 20px;\n  content: '';\n  background: var(--primary-text-color);\n  -webkit-mask: var(--icon-plus) center / contain no-repeat;\n  mask: var(--icon-plus) center / contain no-repeat;\n}\n#light-sync [data-on] button::before {\n  background: #fff;\n  -webkit-mask-image: var(--icon-check);\n  mask-image: var(--icon-check);\n}\n#light-sync [data-pending] button::before {\n  box-sizing: border-box;\n  width: 16px;\n  height: 16px;\n  background: none;\n  border: 2px solid currentcolor;\n  border-right-color: transparent;\n  border-radius: 50%;\n  -webkit-mask: none;\n  mask: none;\n  animation: light-sync-spin 0.8s linear infinite;\n}\n@keyframes light-sync-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n";
 
   // src/styles/progress-bar.css
   var progress_bar_default = ".progress {\n  display: flex !important;\n  flex-direction: column-reverse !important;\n  padding: 10px 0 0 !important;\n}\n.progress #time {\n  align-self: center !important;\n}\n.progress #progress-div {\n  align-self: stretch !important;\n  margin-bottom: 0 !important;\n}\n.time-expressive {\n  font-size: 13px !important;\n  font-stretch: 100% !important;\n  line-height: 18px !important;\n  color: var(--secondary-text-color) !important;\n}\n\n/* Plain line instead of the wavy bar: full length below, the remaining part on top of it */\n#progress-bar,\n#progress-handle {\n  opacity: 0 !important;\n}\n#progress-div::before {\n  content: '' !important;\n  position: absolute !important;\n  top: calc(50% - 2px) !important;\n  right: 0 !important;\n  left: 0 !important;\n  height: 5px !important;\n  background: var(--primary-text-color) !important;\n  border-radius: 3px !important;\n}\n.prog-incomplete {\n  --height: 5px !important;\n  top: calc(50% - 2px) !important;\n  background: color-mix(\n    in srgb,\n    var(--primary-text-color) 22%,\n    var(--card-background-color)\n  ) !important;\n  border-radius: 0 3px 3px 0 !important;\n}\n";
@@ -3771,6 +3938,7 @@ mpc-section-header {
     installStartNotice();
     installVolume();
     installGroupingHint();
+    installLightSync();
     installActiveSpeaker();
     installQueue();
     installQueueEditing();
@@ -3787,6 +3955,7 @@ mpc-section-header {
     installArtistTracks();
     installPlayMenu();
     installPlayFromTrack();
+    installStartScreen();
     defineMusicBanner();
   }
 })();

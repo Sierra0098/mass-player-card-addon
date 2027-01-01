@@ -16,7 +16,7 @@ Farben und Schrift kommen vom Theme statt vom Cover, Cover sind eckig. Unter dem
 
 ### Lautsprecher
 
-Jeder verbundene Lautsprecher hat seine eigene Lautstärke, dazu gibt es einen Regler für alle zusammen, den auch der Player zeigt. Unter jedem Namen steht, was dort läuft. Koppeln und Entkoppeln zeigt sofort das Ziel, statt mehrere Sekunden zwischen Zwischenständen zu springen. Auch der führende Lautsprecher lässt sich aus der Gruppe nehmen.
+Jeder verbundene Lautsprecher hat seine eigene Lautstärke, dazu gibt es einen Regler für alle zusammen, den auch der Player zeigt. Unter jedem Namen steht, was dort läuft. Koppeln und Entkoppeln zeigt sofort das Ziel, statt mehrere Sekunden zwischen Zwischenständen zu springen. Auch der führende Lautsprecher lässt sich aus der Gruppe nehmen. Leuchten aus Plugins wie „Hue Lights Sync“ stehen unter den Lautsprechern und lassen sich dort zur Musik dazuschalten.
 
 |                                      Ohne Addon                                       |                                   Mit Addon                                   |
 | :-----------------------------------------------------------------------------------: | :---------------------------------------------------------------------------: |
@@ -82,6 +82,24 @@ entities:
     name: Küche
   - entity_id: media_player.bad
     name: Bad
+```
+
+**Ladeansicht.** Geräte an einer Fernbedienung wie Harmony brauchen oft lange, bis Home Assistant sie als eingeschaltet meldet. Eine `button-card` mit `start_screen` verdeckt so lange den `vertical-stack`, in dem sie liegt, und weitere Tipps lösen nichts aus. `until` nennt den Zustand oder die Zustände, auf die gewartet wird:
+
+```yaml
+type: custom:button-card
+name: Fernseher
+tap_action:
+  action: perform-action
+  perform_action: select.select_option
+  target:
+    entity_id: select.fernbedienung
+  data:
+    option: Fernsehen
+start_screen:
+  title: Fernseher startet
+  icon: mdi:television
+  until: Fernsehen
 ```
 
 **Bestimmter Lautsprecher.** Eine Taste im Dashboard kann vorgeben, welcher Lautsprecher beim Öffnen erscheint:

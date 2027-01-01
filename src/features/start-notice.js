@@ -12,8 +12,10 @@ const RESULT_DURATION = 1800;
 /** Options that add to the queue without starting anything. */
 const QUEUE_OPTIONS = ['add', 'next', 'replace_next'];
 
-const notices = new WeakMap();
-const lastTapped = new WeakMap();
+/** The card that was tapped last. Others can exist that are never drawn. */
+let card;
+let notice;
+let lastTapped = {};
 
 /**
  * It takes a few seconds until a speaker plays what was tapped. Show right away what is starting,
@@ -21,57 +23,58 @@ const lastTapped = new WeakMap();
  */
 export function installStartNotice() {
   addHassFilter(watchServices);
-  onHassChange((card) => notices.get(card)?.check());
-  onCard('start notice', (card) => {
-    card.shadowRoot.addEventListener('click', (event) => rememberTapped(card, event), {
-      capture: true,
-    });
+  onHassChange(() => notice?.check());
+  onCard('start notice', (tappedCard) => {
+    const onClick = (event) => {
+      card = tappedCard;
+      rememberTapped(event);
+    };
+    tappedCard.shadowRoot.addEventListener('click', onClick, { capture: true });
     // Both keep the hass object they were created with, and that may be before the addon came.
-    const { Browser: library, Queue: queue } = card._controller;
+    const { Browser: library, Queue: queue } = tappedCard._controller;
     for (const controller of [library, queue]) {
-      controller.hass = watchServices(controller.hass, card);
+      controller.hass = watchServices(controller.hass);
       controller.actions.hass = controller.hass;
     }
   });
 }
 
-function watchServices(hass, card) {
+function watchServices(hass) {
   if (hass.hasStartNotice) return hass;
   return {
     ...hass,
     hasStartNotice: true,
     callService: (domain, service, data, ...rest) => {
       const request = hass.callService(domain, service, data, ...rest);
-      const item = describeStart(card, service, data);
-      if (item) new StartNotice(card, item, request);
+      const item = card && describeStart(service, data);
+      if (item) notice = new StartNotice(item, request);
       return request;
     },
   };
 }
 
 /** What a service is about to play, or undefined if it does something else. */
-function describeStart(card, service, data) {
+function describeStart(service, data) {
   if (service === 'play_queue_item') {
     const { queue } = card._controller.Queue;
     const item = queue?.find(({ queue_item_id: id }) => id === data.queue_item_id);
     return { title: item?.media_title, cover: item?.media_image };
   }
   if (service === 'play_media') {
-    return { ...lastTapped.get(card), isQueued: QUEUE_OPTIONS.includes(data.enqueue) };
+    return { ...lastTapped, isQueued: QUEUE_OPTIONS.includes(data.enqueue) };
   }
   const isPlayCommand = service === 'send_command' && data.command === 'player_queues/play_media';
-  return isPlayCommand ? { ...lastTapped.get(card) } : undefined;
+  return isPlayCommand ? { ...lastTapped } : undefined;
 }
 
-function rememberTapped(card, event) {
+function rememberTapped(event) {
   const place = event.composedPath().find(({ localName }) => PLACES.includes(localName));
   if (!place) return;
   const { title } = describe(place);
-  lastTapped.set(card, { title, cover: place.shadowRoot.querySelector('img')?.src });
+  lastTapped = { title, cover: place.shadowRoot.querySelector('img')?.src };
 }
 
 class StartNotice {
-  #card;
   #entityId;
   #isQueued;
   #before;
@@ -80,8 +83,7 @@ class StartNotice {
   #text = createElement('small');
   #timers = [];
 
-  constructor(card, { title = 'Musik', cover, isQueued }, request) {
-    this.#card = card;
+  constructor({ title = 'Musik', cover, isQueued }, request) {
     this.#entityId = card._controller.activeEntityId;
     this.#isQueued = isQueued;
     this.#before = getState(this.#entityId);
@@ -95,8 +97,7 @@ class StartNotice {
     );
     this.#text.textContent = isQueued ? 'Wird hinzugefügt …' : `Startet auf ${this.#speakers()} …`;
 
-    notices.get(card)?.remove();
-    notices.set(card, this);
+    notice?.remove();
     card.shadowRoot.querySelector('ha-card').append(this.#element);
 
     this.#after(START_TIMEOUT, () => this.#finish('Der Lautsprecher antwortet nicht', 'failed'));
@@ -124,7 +125,6 @@ class StartNotice {
   remove() {
     this.#timers.forEach(clearTimeout);
     this.#element.remove();
-    if (notices.get(this.#card) === this) notices.delete(this.#card);
   }
 
   #onAnswer() {
@@ -155,7 +155,7 @@ class StartNotice {
   }
 
   #speakers() {
-    const name = speakerName(this.#card, this.#entityId);
+    const name = speakerName(card, this.#entityId);
     const others = shownGroup(this.#entityId).length - 1;
     return others > 0 ? `${name} +${others}` : name;
   }
